@@ -9,7 +9,7 @@
 
 namespace Nextras\Migrations\Drivers;
 
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Nextras\Migrations\Entities\Migration;
 use Nextras\Migrations\IDriver;
@@ -170,13 +170,10 @@ class SqliteDriver extends BaseDriver implements IDriver
 		$result = $this->dbal->query("SELECT * FROM {$this->tableNameQuoted} ORDER BY \"executed\"");
 		foreach ($result as $row) {
 			if (is_string($row['executed'])) {
-				$executedAt = new DateTime($row['executed']);
-
-			} elseif ($row['executed'] instanceof \DateTimeImmutable) {
-				$executedAt = new DateTime('@' . $row['executed']->getTimestamp());
+				$executedAt = new DateTimeImmutable($row['executed']);
 
 			} else {
-				$executedAt = $row['executed'];
+				$executedAt = DateTimeImmutable::createFromInterface($row['executed']);
 			}
 
 			$migration = new Migration;
@@ -219,7 +216,7 @@ class SqliteDriver extends BaseDriver implements IDriver
 					$this->dbal->escapeString($file->group->name) . ", " .
 					$this->dbal->escapeString($file->name) . ", " .
 					$this->dbal->escapeString($file->checksum) . ", " .
-					$this->escapeDateTime(new DateTime('now')) . ", " .
+					$this->escapeDateTime(new DateTimeImmutable('now')) . ", " .
 					"1" .
 				");\n";
 		}
