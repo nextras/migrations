@@ -68,7 +68,7 @@ class SecondRunTest extends IntegrationTestCase
 		Assert::same([
 			'Nextras Migrations',
 			'CONTINUE',
-			'ERROR: Previously executed migration "basic-data/003.sql" did not succeed. Please fix this manually or reset the migrations.',
+			'ERROR: Previously executed migration "basic-data/003.sql" did not succeed and its changes may have been applied only partially. Please revert them manually and delete its record from the migrations table to run it again.',
 		], $this->printer->lines);
 
 		Assert::count(3, $this->driver->getAllMigrations());
@@ -105,7 +105,7 @@ class SecondRunTest extends IntegrationTestCase
 		Assert::same([
 			'Nextras Migrations',
 			'STATUS',
-			'ERROR: Previously executed migration "basic-data/003.sql" did not succeed. Please fix this manually or reset the migrations.',
+			'ERROR: Previously executed migration "basic-data/003.sql" did not succeed and its changes may have been applied only partially. Please revert them manually and delete its record from the migrations table to run it again.',
 		], $this->printer->lines);
 
 		Assert::count(3, $this->driver->getAllMigrations());

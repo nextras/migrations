@@ -51,7 +51,7 @@ class OrderResolver
 			foreach ($mg as $filename => $migration) {
 				if (!$migration->completed) {
 					throw new LogicException(sprintf(
-						'Previously executed migration "%s/%s" did not succeed. Please fix this manually or reset the migrations.',
+						'Previously executed migration "%s/%s" did not succeed and its changes may have been applied only partially. Please revert them manually and delete its record from the migrations table to run it again.',
 						$groupName, $filename
 					));
 				}

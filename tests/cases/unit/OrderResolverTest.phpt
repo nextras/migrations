@@ -294,7 +294,7 @@ class OrderResolverTest extends Tester\TestCase
 		Assert::exception(
 			fn() => $resolver->resolve([$migrationA], [$groupA], [$fileB, $fileA], Runner::MODE_CONTINUE),
 			Nextras\Migrations\LogicException::class,
-			'Previously executed migration "structures/1s" did not succeed. Please fix this manually or reset the migrations.',
+			'Previously executed migration "structures/1s" did not succeed and its changes may have been applied only partially. Please revert them manually and delete its record from the migrations table to run it again.',
 		);
 	}
 
