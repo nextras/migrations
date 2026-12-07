@@ -4,9 +4,11 @@ Create a new PHP file (e.g. `./migrations/run.php`) with the following content:
 
 ```php
 use Nextras\Migrations\Bridges;
-use Nextras\Migrations\Controllers;
 use Nextras\Migrations\Drivers;
+use Nextras\Migrations\Engine;
+use Nextras\Migrations\Entities\Group;
 use Nextras\Migrations\Extensions;
+use Nextras\Migrations\Printers;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -26,19 +28,30 @@ $driver = new Drivers\PgSqlDriver($dbal);
 // or     new Drivers\MySqlDriver($dbal);
 // or     new Drivers\SqliteDriver($dbal);
 
-$controller = new Controllers\HttpController($driver);
-// or         new Controllers\ConsoleController($driver);
+$runner = new Engine\Runner($driver, new Printers\Console());
 
 $baseDir = __DIR__;
-$controller->addGroup('structures', "$baseDir/structures");
-$controller->addGroup('basic-data', "$baseDir/basic-data", ['structures']);
-$controller->addGroup('dummy-data', "$baseDir/dummy-data", ['basic-data']);
-$controller->addExtension('sql', new Extensions\SqlHandler($driver));
+$groups = [
+	'structures' => [],
+	'basic-data' => ['structures'],
+	'dummy-data' => ['basic-data'],
+];
 
-$controller->run();
+foreach ($groups as $name => $dependencies) {
+	$group = new Group();
+	$group->name = $name;
+	$group->directory = "$baseDir/$name";
+	$group->dependencies = $dependencies;
+	$group->enabled = true; // e.g. disable dummy-data on production
+	$runner->addGroup($group);
+}
+
+$runner->addExtensionHandler('sql', new Extensions\SqlHandler($driver));
+
+$runner->run(Engine\Runner::MODE_CONTINUE);
+// or        Engine\Runner::MODE_RESET to drop all tables and views and start from scratch
+// or        Engine\Runner::MODE_INIT to print the initialization SQL for all present migrations
 ```
 
 
-Open the script in your browser (`HttpController`) or in a terminal (`ConsoleController`).
-
-![HTTP Controller](http-controller.png)
+Run the script in a terminal.
