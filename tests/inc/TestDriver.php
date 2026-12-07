@@ -135,7 +135,7 @@ class TestDriver implements IDriver
 		$migration->group = $group;
 		$migration->filename = $filename;
 		$migration->checksum = $checksum;
-		$migration->executedAt = new \DateTime('2020-01-01 00:00:00');
+		$migration->executedAt = new \DateTimeImmutable('2020-01-01 00:00:00');
 		$migration->completed = $completed;
 		$this->migrations[] = $migration;
 	}

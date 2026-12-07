@@ -9,7 +9,7 @@
 
 namespace Nextras\Migrations\Entities;
 
-use DateTime;
+use DateTimeImmutable;
 
 
 /**
@@ -26,7 +26,7 @@ class Migration
 
 	public string $checksum;
 
-	public DateTime $executedAt;
+	public DateTimeImmutable $executedAt;
 
 	public bool $completed;
 }

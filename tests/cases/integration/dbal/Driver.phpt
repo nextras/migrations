@@ -7,7 +7,7 @@
 
 namespace NextrasTests\Migrations;
 
-use DateTime;
+use DateTimeImmutable;
 use Nextras\Migrations\Entities\Migration;
 use Tester\Assert;
 
@@ -108,7 +108,7 @@ class DriverTest extends IntegrationTestCase
 		$migration->group = $group;
 		$migration->filename = $filename;
 		$migration->checksum = md5($filename);
-		$migration->executedAt = new DateTime($executedAt);
+		$migration->executedAt = new DateTimeImmutable($executedAt);
 		return $migration;
 	}
 }

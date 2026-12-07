@@ -108,7 +108,7 @@ class MySqlDriverTest extends Tester\TestCase
 		Assert::false($migrations[2]->completed);
 
 		foreach ($migrations as $i => $migration) {
-			Assert::type(DateTime::class, $migration->executedAt);
+			Assert::type(DateTimeImmutable::class, $migration->executedAt);
 			Assert::same('2020-01-02 03:04:0' . (5 + $i) . ' Europe/Prague', $migration->executedAt->format('Y-m-d H:i:s e'));
 		}
 	}
@@ -122,7 +122,7 @@ class MySqlDriverTest extends Tester\TestCase
 		]);
 
 		$migrations = $this->driver->getAllMigrations();
-		Assert::type(DateTime::class, $migrations[0]->executedAt);
+		Assert::type(DateTimeImmutable::class, $migrations[0]->executedAt);
 		Assert::same('2020-01-02 03:04:05.123456 America/New_York', $migrations[0]->executedAt->format('Y-m-d H:i:s.u e'));
 	}
 

@@ -9,7 +9,7 @@
 
 namespace Nextras\Migrations\Drivers;
 
-use DateTime;
+use DateTimeImmutable;
 use Nextras\Migrations\Entities\Migration;
 use Nextras\Migrations\IDbal;
 use Nextras\Migrations\IDriver;
@@ -157,13 +157,10 @@ class PgSqlDriver extends BaseDriver implements IDriver
 		$result = $this->dbal->query("SELECT * FROM {$this->schemaQuoted}.{$this->tableNameQuoted} ORDER BY \"executed\"");
 		foreach ($result as $row) {
 			if (is_string($row['executed'])) {
-				$executedAt = new DateTime($row['executed']);
-
-			} elseif ($row['executed'] instanceof \DateTimeImmutable) {
-				$executedAt = DateTime::createFromInterface($row['executed']);
+				$executedAt = new DateTimeImmutable($row['executed']);
 
 			} else {
-				$executedAt = $row['executed'];
+				$executedAt = DateTimeImmutable::createFromInterface($row['executed']);
 			}
 
 			$migration = new Migration;
@@ -207,7 +204,7 @@ class PgSqlDriver extends BaseDriver implements IDriver
 					$this->dbal->escapeString($file->group->name) . ", " .
 					$this->dbal->escapeString($file->name) . ", " .
 					$this->dbal->escapeString($file->checksum) . ", " .
-					$this->dbal->escapeDateTime(new DateTime('now')) . ", " .
+					$this->dbal->escapeDateTime(new DateTimeImmutable('now')) . ", " .
 					$this->dbal->escapeBool(true) .
 				");\n";
 		}

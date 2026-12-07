@@ -9,7 +9,7 @@
 
 namespace Nextras\Migrations\Engine;
 
-use DateTime;
+use DateTimeImmutable;
 use Nextras\Migrations\Entities\File;
 use Nextras\Migrations\Entities\Group;
 use Nextras\Migrations\Entities\Migration;
@@ -157,7 +157,7 @@ class Runner
 		$migration->group = $file->group->name;
 		$migration->filename = $file->name;
 		$migration->checksum = $file->checksum;
-		$migration->executedAt = new DateTime('now');
+		$migration->executedAt = new DateTimeImmutable('now');
 
 		$this->driver->insertMigration($migration);
 

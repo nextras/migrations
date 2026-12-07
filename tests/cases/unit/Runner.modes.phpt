@@ -6,7 +6,7 @@
 
 namespace NextrasTests\Migrations;
 
-use DateTime;
+use DateTimeImmutable;
 use Nextras\Migrations\Engine\Runner;
 use Nextras\Migrations\Entities\Group;
 use Nextras\Migrations\ExecutionException;
@@ -92,8 +92,8 @@ class RunnerModesTest extends Tester\TestCase
 		Assert::same('002.sql', $migration->filename);
 		Assert::same(md5('INSERT INTO a;'), $migration->checksum);
 		Assert::true($migration->completed);
-		Assert::true($migration->executedAt > new DateTime('-1 minute'));
-		Assert::true($migration->executedAt <= new DateTime());
+		Assert::true($migration->executedAt > new DateTimeImmutable('-1 minute'));
+		Assert::true($migration->executedAt <= new DateTimeImmutable());
 	}
 
 
