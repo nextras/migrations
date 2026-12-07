@@ -49,6 +49,31 @@ class CreateCommandTest extends Tester\TestCase
 	}
 
 
+	public function testTypeArgDescriptionWithPrefixGroups(): void
+	{
+		// single-character names, names that are a prefix of another name and names differing only in the last character
+		$groupNames = ['a', 'abc', 'abd', 'data', 'data-extra'];
+		$command = $this->createCommand(array_map(fn(string $name): Group => $this->createGroup($name), $groupNames));
+		$description = $command->getDefinition()->getArgument('type')->getDescription();
+		Assert::same('a, abc, abd, data or data-(extra)', $description);
+
+		// each listed abbreviation selects its group
+		$commandTester = new CommandTester($command);
+		foreach (preg_split('~, | or ~', $description) as $i => $option) {
+			$commandTester->execute(['type' => strstr($option, '(', true) ?: $option, 'label' => 'label']);
+			Assert::same(TEMP_DIR . "/$groupNames[$i]", dirname($this->getCreatedPath($commandTester)));
+		}
+	}
+
+
+	public function testTypeArgDescriptionWithoutGroups(): void
+	{
+		$command = $this->createCommand([]);
+		$description = $command->getDefinition()->getArgument('type')->getDescription();
+		Assert::same('', $description);
+	}
+
+
 	public function testCreate(): void
 	{
 		$commandTester = new CommandTester($this->createDefaultCommand());

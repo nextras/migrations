@@ -86,16 +86,7 @@ class CreateCommand extends BaseCommand
 
 	protected function getGroup(string $type): Group
 	{
-		$groupNamePattern = preg_quote($type, '~');
-		$groupNamePattern = str_replace('\\-', '\\w*+\\-', $groupNamePattern);
-		$groupNamePattern = "~^$groupNamePattern~";
-
-		$matchedGroups = [];
-		foreach ($this->config->getGroups() as $group) {
-			if (preg_match($groupNamePattern, $group->name)) {
-				$matchedGroups[] = $group;
-			}
-		}
+		$matchedGroups = $this->matchGroups($type, $this->config->getGroups());
 
 		if (count($matchedGroups) === 1) {
 			return $matchedGroups[0];
@@ -112,6 +103,36 @@ class CreateCommand extends BaseCommand
 
 		$types = $this->getTypeArgDescription();
 		throw new Nextras\Migrations\LogicException("Unknown type '$type' given, expected one of $types.");
+	}
+
+
+	/**
+	 * Returns the group named $type, or else the groups whose names start with $type,
+	 * where each '-' in $type may be preceded by more word characters (e.g. 'b-d' matches 'basic-data').
+	 *
+	 * @param  list<Group> $groups
+	 * @return list<Group>
+	 */
+	protected function matchGroups(string $type, array $groups): array
+	{
+		foreach ($groups as $group) {
+			if ($group->name === $type) {
+				return [$group];
+			}
+		}
+
+		$groupNamePattern = preg_quote($type, '~');
+		$groupNamePattern = str_replace('\\-', '\\w*+\\-', $groupNamePattern);
+		$groupNamePattern = "~^$groupNamePattern~";
+
+		$matchedGroups = [];
+		foreach ($groups as $group) {
+			if (preg_match($groupNamePattern, $group->name)) {
+				$matchedGroups[] = $group;
+			}
+		}
+
+		return $matchedGroups;
 	}
 
 
@@ -161,21 +182,20 @@ class CreateCommand extends BaseCommand
 		$groups = $this->config->getGroups();
 		usort($groups, fn(Group $a, Group $b) => strcmp($a->name, $b->name));
 
-		foreach ($groups as $i => $group) {
-			for ($j = 1; $j < strlen($group->name); $j++) {
-				$doesCollideWithPrevious = isset($groups[$i - 1]) && strncmp($group->name, $groups[$i - 1]->name, $j) === 0;
-				$doesCollideWithNext = isset($groups[$i + 1]) && strncmp($group->name, $groups[$i + 1]->name, $j) === 0;
-				if (!$doesCollideWithPrevious && !$doesCollideWithNext) {
-					$options[] = substr($group->name, 0, $j) . '(' . substr($group->name, $j) . ')';
+		foreach ($groups as $group) {
+			// the shortest prefix that selects only this group
+			for ($length = 1; $length <= strlen($group->name); $length++) {
+				$prefix = substr($group->name, 0, $length);
+				if ($this->matchGroups($prefix, $groups) === [$group]) {
+					$rest = substr($group->name, $length);
+					$options[] = $rest === '' ? $prefix : "$prefix($rest)";
 					break;
 				}
 			}
 		}
 
-		return implode(' or ', array_filter([
-			implode(', ', array_slice($options, 0, -1)),
-			array_slice($options, -1)[0],
-		]));
+		$lastOption = array_pop($options) ?? '';
+		return $options === [] ? $lastOption : implode(', ', $options) . " or $lastOption";
 	}
 
 
