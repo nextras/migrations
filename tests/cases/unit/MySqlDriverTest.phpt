@@ -8,6 +8,7 @@ namespace NextrasTests\Migrations;
 
 use DateTime;
 use DateTimeImmutable;
+use DateTimeZone;
 use Mockery;
 use Mockery\MockInterface;
 use Nextras\Migrations\Drivers\MySqlDriver;
@@ -108,8 +109,21 @@ class MySqlDriverTest extends Tester\TestCase
 
 		foreach ($migrations as $i => $migration) {
 			Assert::type(DateTime::class, $migration->executedAt);
-			Assert::same((new DateTime('2020-01-02 03:04:0' . (5 + $i)))->getTimestamp(), $migration->executedAt->getTimestamp());
+			Assert::same('2020-01-02 03:04:0' . (5 + $i) . ' Europe/Prague', $migration->executedAt->format('Y-m-d H:i:s e'));
 		}
+	}
+
+
+	public function testGetAllMigrationsKeepsTimezoneAndMicroseconds(): void
+	{
+		$executedAt = new DateTimeImmutable('2020-01-02 03:04:05.123456', new DateTimeZone('America/New_York'));
+		$this->dbal->shouldReceive('query')->once()->andReturn([
+			['id' => 1, 'group' => 'structures', 'file' => '001.sql', 'checksum' => 'a', 'executed' => $executedAt, 'ready' => 1],
+		]);
+
+		$migrations = $this->driver->getAllMigrations();
+		Assert::type(DateTime::class, $migrations[0]->executedAt);
+		Assert::same('2020-01-02 03:04:05.123456 America/New_York', $migrations[0]->executedAt->format('Y-m-d H:i:s.u e'));
 	}
 
 

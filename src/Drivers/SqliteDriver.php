@@ -173,7 +173,7 @@ class SqliteDriver extends BaseDriver implements IDriver
 				$executedAt = new DateTime($row['executed']);
 
 			} elseif ($row['executed'] instanceof \DateTimeImmutable) {
-				$executedAt = new DateTime('@' . $row['executed']->getTimestamp());
+				$executedAt = DateTime::createFromInterface($row['executed']);
 
 			} else {
 				$executedAt = $row['executed'];

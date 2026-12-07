@@ -31,17 +31,16 @@ class DriverTest extends IntegrationTestCase
 
 		$this->driver->markMigrationAsReady($first);
 
-		// the timezone of executedAt depends on DBAL, compare timestamps
 		$migrations = $this->driver->getAllMigrations();
 		Assert::same([
-			[$first->id, 'structures', '001.sql', md5('001.sql'), $first->executedAt->getTimestamp(), true],
-			[$second->id, 'basic-data', '002.sql', md5('002.sql'), $second->executedAt->getTimestamp(), false],
+			[$first->id, 'structures', '001.sql', md5('001.sql'), '2020-01-02 03:04:05 Europe/Prague', true],
+			[$second->id, 'basic-data', '002.sql', md5('002.sql'), '2020-01-02 03:04:06 Europe/Prague', false],
 		], array_map(fn(Migration $migration): array => [
 			$migration->id,
 			$migration->group,
 			$migration->filename,
 			$migration->checksum,
-			$migration->executedAt->getTimestamp(),
+			$migration->executedAt->format('Y-m-d H:i:s e'),
 			$migration->completed,
 		], $migrations));
 	}
