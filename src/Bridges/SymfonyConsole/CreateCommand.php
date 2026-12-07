@@ -144,7 +144,7 @@ class CreateCommand extends BaseCommand
 
 		if ($items) {
 			foreach ($items as $item) {
-				if ($item !== '.' && $item !== '..' && is_dir($dir . '/' . $item)) {
+				if (preg_match('#^\d++$#', $item) === 1 && is_dir($dir . '/' . $item)) {
 					$found = $dir . '/' . $item;
 					return true;
 				}
