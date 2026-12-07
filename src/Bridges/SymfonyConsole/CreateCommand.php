@@ -32,18 +32,6 @@ class CreateCommand extends BaseCommand
 	protected string $defaultContentSource = self::CONTENT_SOURCE_DIFF;
 
 
-	public static function getDefaultName(): string
-	{
-		return 'migrations:create';
-	}
-
-
-	public static function getDefaultDescription(): string
-	{
-		return 'Creates new migration file with proper name (e.g. 2015-03-14-130836-label.sql)';
-	}
-
-
 	public function setDefaultContentSource(string $defaultContentSource): void
 	{
 		$this->defaultContentSource = $defaultContentSource;

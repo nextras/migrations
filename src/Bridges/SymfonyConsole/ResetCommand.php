@@ -18,18 +18,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'migrations:reset', description: 'Drops current database and recreates it from scratch')]
 class ResetCommand extends BaseCommand
 {
-	public static function getDefaultName(): string
-	{
-		return 'migrations:reset';
-	}
-
-
-	public static function getDefaultDescription(): string
-	{
-		return 'Drops current database and recreates it from scratch';
-	}
-
-
 	protected function configure(): void
 	{
 		$this->setHelp("Drops current database and runs all migrations");

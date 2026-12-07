@@ -18,18 +18,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'migrations:continue', description: 'Updates database schema by running all new migrations')]
 class ContinueCommand extends BaseCommand
 {
-	public static function getDefaultName(): string
-	{
-		return 'migrations:continue';
-	}
-
-
-	public static function getDefaultDescription(): string
-	{
-		return 'Updates database schema by running all new migrations';
-	}
-
-
 	protected function configure(): void
 	{
 		$this->setHelp("If table 'migrations' does not exist in current database, it is created automatically.");

@@ -52,7 +52,8 @@ class NextrasMigrationsExtension extends Extension
 		$driverDefinition->setArgument('$dbal', $dbalDefinition);
 
 		if ($config['extra_schemas'] !== []) {
-			// Symfony < 5.4 does not allow skipping arguments, so pass the default values of the skipped ones
+			// pass the default values of the skipped arguments, Symfony would otherwise resolve them to PHP named arguments
+			// which breaks when the pass processes the same definition again as an inline argument of other services
 			foreach ((new \ReflectionMethod($this->drivers[$driverAlias], '__construct'))->getParameters() as $parameter) {
 				if ($parameter->getName() === 'extraSchemas') {
 					break;
