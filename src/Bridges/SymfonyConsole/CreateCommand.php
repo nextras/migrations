@@ -165,7 +165,7 @@ class CreateCommand extends BaseCommand
 
 		if ($items) {
 			foreach ($items as $item) {
-				if ($item !== '.' && $item !== '..' && is_dir($dir . '/' . $item)) {
+				if (ctype_digit($item) && is_dir($dir . '/' . $item)) { // same as Finder
 					$found = $dir . '/' . $item;
 					return true;
 				}

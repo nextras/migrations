@@ -195,6 +195,37 @@ class CreateCommandTest extends Tester\TestCase
 	}
 
 
+	/**
+	 * Finder skips hidden directories, so they must not count as year or month directories.
+	 * Hidden names sort before digits, which made them the first subdirectory found.
+	 *
+	 * @dataProvider provideNonNumericSubdirectoryData
+	 */
+	public function testNonNumericSubdirectory(array $existingDirectories, string $expectedDirectory): void
+	{
+		Tester\Helpers::purge(TEMP_DIR . '/structures'); // data sets run in one process
+		foreach ($existingDirectories as $existingDirectory) {
+			mkdir(TEMP_DIR . "/structures/$existingDirectory", recursive: true);
+		}
+
+		$commandTester = new CommandTester($this->createCommand([$this->createGroup('structures')]));
+		$commandTester->execute(['type' => 's', 'label' => 'label']);
+
+		Assert::same(TEMP_DIR . '/structures' . date($expectedDirectory), dirname($this->getCreatedPath($commandTester)));
+	}
+
+
+	public function provideNonNumericSubdirectoryData(): array
+	{
+		return [
+			[['.archive'], ''],
+			[['.archive/01', '2015'], '/Y'],
+			[['.archive', '2015/03'], '/Y/m'],
+			[['2015/.archive'], '/Y'],
+		];
+	}
+
+
 	public function testContentSource(): void
 	{
 		$generator = Mockery::mock(IDiffGenerator::class);
