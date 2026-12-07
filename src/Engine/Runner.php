@@ -31,6 +31,15 @@ class Runner
 	const MODE_INIT = 'init';
 	const MODE_STATUS = 'status';
 
+	/** all migrations of a run are executed in a single transaction (requires transactional DDL) */
+	const TRANSACTIONS_PER_RUN = 'perRun';
+
+	/** each migration is executed in its own transaction */
+	const TRANSACTIONS_PER_MIGRATION = 'perMigration';
+
+	/** migrations are executed without transactions */
+	const TRANSACTIONS_NONE = 'none';
+
 	/** @var array<string, IExtensionHandler> (extension => IExtensionHandler) */
 	private array $extensionsHandlers = [];
 
@@ -41,14 +50,36 @@ class Runner
 
 	private OrderResolver $orderResolver;
 
+	/** @var self::TRANSACTIONS_* */
+	private string $transactions;
 
+	private bool $inTransaction = false;
+
+	/** @var list<File> migrations executed in the open transaction */
+	private array $uncommittedFiles = [];
+
+
+	/**
+	 * @param  self::TRANSACTIONS_*|null $transactions null for perRun if the database supports transactional DDL, perMigration otherwise
+	 */
 	public function __construct(
 		private IDriver $driver,
 		private IPrinter $printer,
+		?string $transactions = null,
 	)
 	{
 		$this->finder = new Finder;
 		$this->orderResolver = new OrderResolver;
+		$this->transactions = $this->resolveTransactions($transactions);
+	}
+
+
+	/**
+	 * @return self::TRANSACTIONS_*
+	 */
+	public function getTransactions(): string
+	{
+		return $this->transactions;
 	}
 
 
@@ -123,6 +154,7 @@ class Runner
 				}
 			}
 
+			$this->commit();
 			$this->driver->unlock();
 			$this->printer->printDone();
 
@@ -130,6 +162,7 @@ class Runner
 			$this->printer->printError($e);
 
 		} catch (Exception $e) {
+			$this->rollback();
 			$this->driver->unlock();
 			$this->printer->printError($e);
 		}
@@ -151,7 +184,15 @@ class Runner
 	 */
 	protected function execute(File $file): int
 	{
-		$this->driver->beginTransaction();
+		$transactional = $this->isTransactional($file);
+
+		if (!$transactional) {
+			$this->commit(); // migrations executed earlier in the same perRun transaction
+
+		} elseif (!$this->inTransaction) {
+			$this->driver->beginTransaction();
+			$this->inTransaction = true;
+		}
 
 		$migration = new Migration;
 		$migration->group = $file->group->name;
@@ -164,14 +205,133 @@ class Runner
 		try {
 			$queriesCount = $this->getExtension($file->extension)->execute($file);
 
-		} catch (\Exception $e) {
-			$this->driver->rollbackTransaction();
-			throw new ExecutionException(sprintf('Executing migration "%s" has failed.', $file->path), 0, $e);
+		} catch (\Throwable $e) {
+			throw $this->rollbackAfterFailure(sprintf('Executing migration "%s" has failed.', $file->path), $e, $file);
 		}
 
 		$this->driver->markMigrationAsReady($migration);
-		$this->driver->commitTransaction();
+
+		if ($transactional) {
+			$this->uncommittedFiles[] = $file;
+			if ($this->transactions === self::TRANSACTIONS_PER_MIGRATION) {
+				$this->commit();
+			}
+		}
 
 		return $queriesCount;
+	}
+
+
+	protected function isTransactional(File $file): bool
+	{
+		return $file->transactional && $this->transactions !== self::TRANSACTIONS_NONE;
+	}
+
+
+	/**
+	 * @return self::TRANSACTIONS_*
+	 */
+	private function resolveTransactions(?string $transactions): string
+	{
+		$transactionalDdl = $this->driver->supportsTransactionalDdl();
+
+		if ($transactions === null) {
+			return $transactionalDdl ? self::TRANSACTIONS_PER_RUN : self::TRANSACTIONS_PER_MIGRATION;
+
+		} elseif ($transactions === self::TRANSACTIONS_PER_RUN && !$transactionalDdl) {
+			throw new LogicException(sprintf(
+				'Transactions "%s" require a database which rolls back DDL statements, but %s commits them implicitly. Use "%s" or "%s".',
+				$transactions, get_class($this->driver), self::TRANSACTIONS_PER_MIGRATION, self::TRANSACTIONS_NONE
+			));
+
+		} elseif (!in_array($transactions, [self::TRANSACTIONS_PER_RUN, self::TRANSACTIONS_PER_MIGRATION, self::TRANSACTIONS_NONE], true)) {
+			throw new LogicException(sprintf(
+				'Unknown transactions "%s", expected "%s", "%s" or "%s".',
+				$transactions, self::TRANSACTIONS_PER_RUN, self::TRANSACTIONS_PER_MIGRATION, self::TRANSACTIONS_NONE
+			));
+		}
+
+		return $transactions;
+	}
+
+
+	private function commit(): void
+	{
+		if (!$this->inTransaction) {
+			return;
+		}
+
+		try {
+			$this->driver->commitTransaction();
+
+		} catch (\Throwable $e) {
+			throw $this->rollbackAfterFailure('Committing the transaction has failed.', $e);
+		}
+
+		$this->inTransaction = false;
+		$this->uncommittedFiles = [];
+	}
+
+
+	/**
+	 * Rolls back the open transaction and describes what the failure left in the database.
+	 */
+	private function rollbackAfterFailure(string $message, \Throwable $e, ?File $failedFile = null): ExecutionException
+	{
+		$uncommittedFiles = $this->uncommittedFiles;
+		$this->rollback();
+
+		try {
+			$stored = [];
+			foreach ($this->driver->getAllMigrations() as $migration) {
+				$stored["$migration->group/$migration->filename"] = true;
+			}
+
+		} catch (\Throwable) {
+			return new ExecutionException($message, 0, $e); // the connection is unusable, the state of the database is unknown
+		}
+
+		$rolledBack = [];
+		foreach ($uncommittedFiles as $file) {
+			if (!isset($stored["{$file->group->name}/$file->name"])) {
+				$rolledBack[] = "{$file->group->name}/$file->name";
+			}
+		}
+
+		if ($rolledBack) {
+			$message .= sprintf(
+				' Migration%s "%s" executed earlier in the same transaction %s been rolled back.',
+				count($rolledBack) > 1 ? 's' : '', implode('", "', $rolledBack), count($rolledBack) > 1 ? 'have' : 'has'
+			);
+		}
+
+		if ($failedFile !== null && isset($stored["{$failedFile->group->name}/$failedFile->name"])) {
+			$message .= $this->isTransactional($failedFile)
+				? ' The database committed part of the migration implicitly (MySQL commits DDL statements), so it could not be rolled back.'
+				: ' The migration ran outside of a transaction, so the queries executed before the failure stay applied.';
+			$message .= ' Please fix this manually or reset the migrations.';
+		}
+
+		return new ExecutionException($message, 0, $e);
+	}
+
+
+	/**
+	 * Rolls back the open transaction, ignoring errors (e.g. if the migration has already ended the transaction).
+	 */
+	private function rollback(): void
+	{
+		if (!$this->inTransaction) {
+			return;
+		}
+
+		$this->inTransaction = false;
+		$this->uncommittedFiles = [];
+
+		try {
+			$this->driver->rollbackTransaction();
+
+		} catch (\Throwable) {
+		}
 	}
 }

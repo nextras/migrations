@@ -29,6 +29,8 @@ $driver = new Drivers\PgSqlDriver($dbal);
 // or     new Drivers\SqliteDriver($dbal);
 
 $runner = new Engine\Runner($driver, new Printers\Console());
+// or     new Engine\Runner($driver, new Printers\Console(), Engine\Runner::TRANSACTIONS_PER_MIGRATION);
+// (TRANSACTIONS_PER_RUN, TRANSACTIONS_PER_MIGRATION or TRANSACTIONS_NONE, see Transactions in default.md)
 
 $baseDir = __DIR__;
 $groups = [

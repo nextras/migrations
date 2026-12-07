@@ -85,6 +85,25 @@ class MigrationsExtensionTest extends TestCase
 	}
 
 
+	public function testTransactions(): void
+	{
+		$dic = $this->createContainer('transactions');
+
+		$commands = $dic->findByType(Symfony\Component\Console\Command\Command::class);
+		Assert::count(4, $commands);
+		foreach ($commands as $name) {
+			$command = $dic->getService($name);
+			Assert::same(Nextras\Migrations\Engine\Runner::TRANSACTIONS_PER_MIGRATION, (fn() => $this->transactions)->call($command));
+		}
+
+		Assert::exception(
+			fn() => $this->createContainer('transactions.invalid'),
+			Nextras\Migrations\LogicException::class,
+			"Invalid transactions value 'perEverything', expected perRun, perMigration or none.",
+		);
+	}
+
+
 	/**
 	 * @dataProvider provideDiffGeneratorData
 	 */

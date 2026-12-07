@@ -40,7 +40,9 @@ class Finder
 				$file->name = $this->getName($path);
 				$file->path = $group->directory . '/' . $path;
 				$file->extension = $this->getExtension($file, $extensions);
-				$file->checksum = $this->getChecksum($file);
+				$content = $this->getContent($file);
+				$file->checksum = md5($content);
+				$file->transactional = $this->isTransactional($file, $content);
 
 				$files[] = $file;
 			}
@@ -99,14 +101,40 @@ class Finder
 	}
 
 
-	protected function getChecksum(File $file): string
+	protected function getContent(File $file): string
 	{
 		$content = @file_get_contents($file->path);
 		if ($content === false) {
 			throw new IOException("Unable to read '$file->path'.");
 		}
 
-		return md5(str_replace(["\r\n", "\r"], "\n", $content));
+		return str_replace(["\r\n", "\r"], "\n", $content);
+	}
+
+
+	/**
+	 * Returns false if the file contains the "nextras-migrations: no-transaction" directive,
+	 * written as a whole-line comment starting with "--", "#" or "//".
+	 *
+	 * @throws LogicException
+	 */
+	protected function isTransactional(File $file, string $content): bool
+	{
+		$transactional = true;
+		preg_match_all('~^[ \t]*(?:--|#|//)[ \t]*nextras-migrations:[ \t]*(.*?)[ \t]*$~m', $content, $matches);
+
+		foreach ($matches[1] as $directive) {
+			if ($directive !== 'no-transaction') {
+				throw new LogicException(sprintf(
+					'Finder: Unknown directive "nextras-migrations: %s" in "%s". The only supported directive is "nextras-migrations: no-transaction".',
+					$directive, $file->path
+				));
+			}
+
+			$transactional = false;
+		}
+
+		return $transactional;
 	}
 
 

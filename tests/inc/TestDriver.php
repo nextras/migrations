@@ -20,6 +20,9 @@ class TestDriver implements IDriver
 	/** @var array<string, \Throwable> (method => exception thrown by the method) */
 	public array $failures = [];
 
+	/** @var bool true makes perRun the default transactions of Runner, false perMigration */
+	public bool $transactionalDdl = false;
+
 	private ?int $transactionStart = null;
 
 
@@ -40,6 +43,21 @@ class TestDriver implements IDriver
 	{
 		$this->record('loadFile ' . basename($path));
 		return 1;
+	}
+
+
+	public function supportsTransactionalDdl(): bool
+	{
+		return $this->transactionalDdl;
+	}
+
+
+	/**
+	 * Commits the open transaction without recording a call, as MySQL does before a DDL statement.
+	 */
+	public function commitImplicitly(): void
+	{
+		$this->transactionStart = null;
 	}
 
 

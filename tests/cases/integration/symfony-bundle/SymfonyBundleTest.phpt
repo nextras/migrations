@@ -222,6 +222,10 @@ class SymfonyBundleTest extends TestCase
 			['nextras_migrations.continue_command', 'nextras_migrations.create_command', 'nextras_migrations.reset_command', 'nextras_migrations.status_command'],
 			array_keys($container->findTaggedServiceIds('console.command')),
 		);
+
+		foreach (array_keys($container->findTaggedServiceIds('console.command')) as $command) {
+			Assert::null($container->getDefinition($command)->getArgument(3)); // transactions
+		}
 	}
 
 
@@ -237,6 +241,7 @@ class SymfonyBundleTest extends TestCase
 			'diff_generator' => false,
 			'with_dummy_data' => true,
 			'php_params' => ['foo' => 'bar', 'logger' => '@app.logger', 'at' => '@'],
+			'transactions' => 'perMigration',
 		]], $container);
 
 		Assert::same(NextrasAdapter::class, $container->getDefinition('nextras_migrations.dbal')->getClass());
@@ -253,6 +258,10 @@ class SymfonyBundleTest extends TestCase
 			'at' => '@',
 		], $configuration->getArgument(3));
 		Assert::same([['setStructureDiffGenerator', [null]]], $configuration->getMethodCalls());
+
+		foreach (array_keys($container->findTaggedServiceIds('console.command')) as $command) {
+			Assert::same('perMigration', $container->getDefinition($command)->getArgument(3));
+		}
 	}
 
 

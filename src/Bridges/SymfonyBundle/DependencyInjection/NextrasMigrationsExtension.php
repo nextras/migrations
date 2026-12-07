@@ -103,19 +103,19 @@ class NextrasMigrationsExtension extends Extension
 		$configurationDefinition->addMethodCall('setStructureDiffGenerator', [$structureDiffGeneratorDefinition]);
 
 		$continueCommandDefinition = new Definition(Nextras\Migrations\Bridges\SymfonyConsole\ContinueCommand::class);
-		$continueCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
+		$continueCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition, $config['transactions']]);
 		$continueCommandDefinition->addTag('console.command');
 
 		$createCommandDefinition = new Definition(Nextras\Migrations\Bridges\SymfonyConsole\CreateCommand::class);
-		$createCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
+		$createCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition, $config['transactions']]);
 		$createCommandDefinition->addTag('console.command');
 
 		$resetCommandDefinition = new Definition(Nextras\Migrations\Bridges\SymfonyConsole\ResetCommand::class);
-		$resetCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
+		$resetCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition, $config['transactions']]);
 		$resetCommandDefinition->addTag('console.command');
 
 		$statusCommandDefinition = new Definition(Nextras\Migrations\Bridges\SymfonyConsole\StatusCommand::class);
-		$statusCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
+		$statusCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition, $config['transactions']]);
 		$statusCommandDefinition->addTag('console.command');
 
 		$container->addDefinitions([

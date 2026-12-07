@@ -27,4 +27,7 @@ class File
 	public string $path;
 
 	public string $checksum;
+
+	/** @var bool false if the file contains the "nextras-migrations: no-transaction" directive */
+	public bool $transactional = true;
 }

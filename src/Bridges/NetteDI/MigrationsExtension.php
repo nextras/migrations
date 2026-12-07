@@ -39,6 +39,7 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 		'diffGenerator' => true, // false|doctrine
 		'withDummyData' => false,
 		'ignoredQueriesFile' => null,
+		'transactions' => null,  // null|perRun|perMigration|none
 	];
 
 	/** @var array<string, class-string> */
@@ -103,9 +104,16 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 		// configuration
 		$configuration = $this->createConfigurationDefinition();
 
+		// transactions
+		Validators::assertField($config, 'transactions', 'null|string');
+		$transactions = [null, Nextras\Migrations\Engine\Runner::TRANSACTIONS_PER_RUN, Nextras\Migrations\Engine\Runner::TRANSACTIONS_PER_MIGRATION, Nextras\Migrations\Engine\Runner::TRANSACTIONS_NONE];
+		if (!in_array($config['transactions'], $transactions, true)) {
+			throw new Nextras\Migrations\LogicException("Invalid transactions value '$config[transactions]', expected perRun, perMigration or none.");
+		}
+
 		// commands
 		if (class_exists(Symfony\Component\Console\Command\Command::class)) {
-			$this->createSymfonyCommandDefinitions($driver, $configuration, $printer);
+			$this->createSymfonyCommandDefinitions($driver, $configuration, $printer, $config['transactions']);
 		}
 	}
 
@@ -403,29 +411,29 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 	}
 
 
-	private function createSymfonyCommandDefinitions(string|ServiceDefinition $driver, string|ServiceDefinition $configuration, string|ServiceDefinition $printer): void
+	private function createSymfonyCommandDefinitions(string|ServiceDefinition $driver, string|ServiceDefinition $configuration, string|ServiceDefinition $printer, ?string $transactions): void
 	{
 		$builder = $this->getContainerBuilder();
 		$builder->addExcludedClasses([Nextras\Migrations\Bridges\SymfonyConsole\BaseCommand::class]);
 
 		$builder->addDefinition($this->prefix('continueCommand'))
 			->setType(Nextras\Migrations\Bridges\SymfonyConsole\ContinueCommand::class)
-			->setArguments([$driver, $configuration, $printer])
+			->setArguments([$driver, $configuration, $printer, $transactions])
 			->addTag('kdyby.console.command');
 
 		$builder->addDefinition($this->prefix('createCommand'))
 			->setType(Nextras\Migrations\Bridges\SymfonyConsole\CreateCommand::class)
-			->setArguments([$driver, $configuration, $printer])
+			->setArguments([$driver, $configuration, $printer, $transactions])
 			->addTag('kdyby.console.command');
 
 		$builder->addDefinition($this->prefix('resetCommand'))
 			->setType(Nextras\Migrations\Bridges\SymfonyConsole\ResetCommand::class)
-			->setArguments([$driver, $configuration, $printer])
+			->setArguments([$driver, $configuration, $printer, $transactions])
 			->addTag('kdyby.console.command');
 
 		$builder->addDefinition($this->prefix('statusCommand'))
 			->setType(Nextras\Migrations\Bridges\SymfonyConsole\StatusCommand::class)
-			->setArguments([$driver, $configuration, $printer])
+			->setArguments([$driver, $configuration, $printer, $transactions])
 			->addTag('kdyby.console.command');
 	}
 

@@ -57,6 +57,12 @@ class MySqlDriver extends BaseDriver implements IDriver
 	}
 
 
+	public function supportsTransactionalDdl(): bool
+	{
+		return false;
+	}
+
+
 	public function beginTransaction(): void
 	{
 		$this->dbal->exec('START TRANSACTION');

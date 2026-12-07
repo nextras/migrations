@@ -59,6 +59,31 @@ Migrations can be written as a file with any extension that has a defined extens
 
 The Doctrine generator never drops tables or sequences that are not mapped to entities, such as the migrations table itself. It can still drop columns, indexes and foreign keys of mapped tables, so review the generated SQL before running it. With Doctrine ORM 3 this includes foreign keys from mapped tables to unmapped ones, which ORM 2 keeps. To leave such queries out of generated migrations, list them in a file passed as the `ignoredQueriesFile` option (`ignored_queries_file` in Symfony).
 
+## Transactions
+
+The `transactions` option sets how migrations are wrapped in transactions:
+
+- `perRun` executes all migrations of a run in a single transaction. If a migration fails, the whole run is rolled back and the database stays as it was before the run. This is the default for PostgreSQL and SQLite. MySQL does not support it.
+- `perMigration` executes each migration in its own transaction. If a migration fails, only that migration is rolled back and the migrations executed before it stay applied. This is the default for MySQL. Before 4.0 all databases worked this way: set `transactions: perMigration` to keep that behaviour on PostgreSQL.
+- `none` executes migrations without transactions.
+
+Each migration is recorded in the migrations table before it starts and marked as completed when it finishes. If a failed migration could not be rolled back, the error says so, and the next run stops until you fix the database manually or reset the migrations.
+
+- MySQL commits DDL statements (`CREATE TABLE`, `ALTER TABLE`, ...) implicitly, so it rolls back only migrations without them.
+- With `perRun`, the locks that migrations take (for example by `ALTER TABLE`) are held until the end of the run, so a long run may block the application for longer than with `perMigration`.
+- On PostgreSQL, a value added by `ALTER TYPE ... ADD VALUE` cannot be used in the same transaction. With `perRun`, run the migration that adds it outside of a transaction (see below).
+
+### Migrations Outside of a Transaction
+
+Some statements cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY` and `VACUUM` in PostgreSQL, or `VACUUM` in SQLite. SQLite also ignores `PRAGMA foreign_keys` in a transaction. To run a migration outside of a transaction, add this line to it:
+
+```sql
+-- nextras-migrations: no-transaction
+CREATE INDEX CONCURRENTLY "users_email" ON "users" ("email");
+```
+
+The line is a whole-line comment starting with `--`, `#` or `//`, so PHP migrations can use it too, for example when they commit their own transactions. With `perRun`, the migrations executed before it are committed first, and the migrations after it run in a new transaction. If the migration fails, the queries executed before the failure stay applied.
+
 ## PostgreSQL
 
 The migrations table is in the `public` schema, or in the schema passed as the third argument of `PgSqlDriver`. Reset drops this schema and creates it again. If your migrations use other schemas as well, list them in the extra schemas option and reset drops and creates them too:

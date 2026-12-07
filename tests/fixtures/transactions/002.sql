@@ -1,0 +1,1 @@
+INSERT INTO t1 (id) VALUES (1);

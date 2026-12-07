@@ -62,6 +62,10 @@ class Configuration implements ConfigurationInterface
 			->scalarNode('ignored_queries_file')
 				->defaultNull()
 				->end()
+			->enumNode('transactions')
+				->values([null, 'perRun', 'perMigration', 'none'])
+				->defaultNull()
+				->end()
 			->end();
 
 		$rootNode
