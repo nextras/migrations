@@ -10,6 +10,7 @@
 namespace Nextras\Migrations;
 
 use Nextras\Migrations\Entities\File;
+use Nextras\Migrations\Entities\Migration;
 
 
 /**
@@ -29,6 +30,15 @@ interface IPrinter
 	 * @param  list<File> $toExecute
 	 */
 	public function printToExecute(array $toExecute): void;
+
+
+	/**
+	 * Status of migrations has been resolved, nothing will be executed.
+	 *
+	 * @param  list<Migration> $executed  migrations stored in the migration table
+	 * @param  list<File>      $toExecute migrations which need to be executed
+	 */
+	public function printStatus(array $executed, array $toExecute): void;
 
 
 	/**

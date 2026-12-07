@@ -25,6 +25,15 @@ php bin/console migrations:continue
 ```
 
 
+## Showing Status (`migrations:status`)
+
+Lists migrations which need to be executed without executing them. Fails with the same error as `migrations:continue` would, e.g. when a previously executed migration has been changed or is missing.
+
+```
+php bin/console migrations:status
+```
+
+
 ## Resetting Migrations (`migrations:reset`)
 
 Drops current database and recreates it from scratch by running all migrations. This should only be used in development.

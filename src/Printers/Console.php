@@ -53,6 +53,27 @@ class Console implements IPrinter
 	}
 
 
+	public function printStatus(array $executed, array $toExecute): void
+	{
+		if ($executed) {
+			$count = count($executed);
+			$this->output($count . ' migration' . ($count > 1 ? 's have' : ' has') . ' been executed.');
+		} else {
+			$this->output('No migration has been executed yet.');
+		}
+
+		if ($toExecute) {
+			$count = count($toExecute);
+			$this->output($count . ' migration' . ($count > 1 ? 's' : '') . ' need' . ($count > 1 ? '' : 's') . ' to be executed:');
+			foreach ($toExecute as $file) {
+				$this->output('- ' . $file->group->name . '/' . $file->name, self::COLOR_INFO);
+			}
+		} else {
+			$this->output('No migration needs to be executed.');
+		}
+	}
+
+
 	public function printExecute(File $file, int $count, float $time): void
 	{
 		$this->output(

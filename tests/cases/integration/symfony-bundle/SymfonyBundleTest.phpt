@@ -102,6 +102,16 @@ class SymfonyBundleTest extends TestCase
 	}
 
 
+	public function testMigrationsStatus(): void
+	{
+		$application = new Application($this->symfonyKernel);
+
+		$command = $application->find('migrations:status');
+		$commandTester = new CommandTester($command);
+		Assert::same(0, $commandTester->execute([]));
+	}
+
+
 	public function testMigrationsResetEmptiesExtraSchemas(): void
 	{
 		if ($this->driver !== 'pgsql') {

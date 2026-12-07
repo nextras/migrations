@@ -75,6 +75,43 @@ class SecondRunTest extends IntegrationTestCase
 	}
 
 
+	public function testStatusOk(): void
+	{
+		$this->driver->loadFile($this->fixtureDir . '/3ok.sql');
+		Assert::count(3, $this->driver->getAllMigrations());
+
+		$this->runner->run(Runner::MODE_STATUS);
+		Assert::same([
+			'Nextras Migrations',
+			'STATUS',
+			'3 migrations have been executed.',
+			'2 migrations need to be executed:',
+			'- dummy-data/004.sql',
+			'- structures/005.sql',
+			'OK',
+		], $this->printer->lines);
+
+		Assert::count(3, $this->driver->getAllMigrations());
+	}
+
+
+	public function testStatusError(): void
+	{
+		$this->driver->loadFile($this->fixtureDir . '/2ok, 1ko.sql');
+		Assert::count(3, $this->driver->getAllMigrations());
+
+		Assert::throws(fn() => $this->runner->run(Runner::MODE_STATUS), Nextras\Migrations\LogicException::class);
+
+		Assert::same([
+			'Nextras Migrations',
+			'STATUS',
+			'ERROR: Previously executed migration "basic-data/003.sql" did not succeed. Please fix this manually or reset the migrations.',
+		], $this->printer->lines);
+
+		Assert::count(3, $this->driver->getAllMigrations());
+	}
+
+
 	public function testInit(): void
 	{
 		$options = Tester\Environment::loadData();

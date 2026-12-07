@@ -51,6 +51,7 @@ $runner->addExtensionHandler('sql', new Extensions\SqlHandler($driver));
 $runner->run(Engine\Runner::MODE_CONTINUE);
 // or        Engine\Runner::MODE_RESET to drop all tables and views and start from scratch
 // or        Engine\Runner::MODE_INIT to print the initialization SQL for all present migrations
+// or        Engine\Runner::MODE_STATUS to list new migrations without executing them
 ```
 
 

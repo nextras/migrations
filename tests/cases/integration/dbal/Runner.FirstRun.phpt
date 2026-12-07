@@ -92,6 +92,26 @@ class FirstRunTest extends IntegrationTestCase
 	}
 
 
+	public function testStatus(): void
+	{
+		$this->runner->run(Runner::MODE_STATUS);
+		Assert::same([
+			'Nextras Migrations',
+			'STATUS',
+			'No migration has been executed yet.',
+			'5 migrations need to be executed:',
+			'- structures/001.sql',
+			'- structures/002.sql',
+			'- basic-data/003.sql',
+			'- dummy-data/004.sql',
+			'- structures/005.sql',
+			'OK',
+		], $this->printer->lines);
+
+		Assert::count(0, $this->driver->getAllMigrations());
+	}
+
+
 	public function testInit(): void
 	{
 		$options = Tester\Environment::loadData();
