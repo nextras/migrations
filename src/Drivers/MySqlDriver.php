@@ -77,8 +77,8 @@ class MySqlDriver extends BaseDriver implements IDriver
 
 	public function lock(): void
 	{
-		$lock = $this->dbal->escapeString(self::LOCK_NAME);
-		$result = (int) $this->dbal->query("SELECT GET_LOCK(SHA1(CONCAT($lock, '-', DATABASE())), 3) AS `result`")[0]['result'];
+		$lock = $this->getLockNameSql();
+		$result = (int) $this->dbal->query("SELECT GET_LOCK($lock, 3) AS `result`")[0]['result'];
 		if ($result !== 1) {
 			throw new LockException('Unable to acquire a lock.');
 		}
@@ -87,11 +87,18 @@ class MySqlDriver extends BaseDriver implements IDriver
 
 	public function unlock(): void
 	{
-		$lock = $this->dbal->escapeString(self::LOCK_NAME);
-		$result = (int) $this->dbal->query("SELECT RELEASE_LOCK(SHA1(CONCAT($lock, '-', DATABASE()))) AS `result`")[0]['result'];
+		$lock = $this->getLockNameSql();
+		$result = (int) $this->dbal->query("SELECT RELEASE_LOCK($lock) AS `result`")[0]['result'];
 		if ($result !== 1) {
 			throw new LockException('Unable to release a lock.');
 		}
+	}
+
+
+	private function getLockNameSql(): string
+	{
+		$prefix = $this->dbal->escapeString(self::LOCK_NAME);
+		return "SHA2(CONCAT($prefix, '-', DATABASE()), 256)";
 	}
 
 
