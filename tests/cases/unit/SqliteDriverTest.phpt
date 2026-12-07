@@ -34,6 +34,41 @@ class SqliteDriverTest extends Tester\TestCase
 	}
 
 
+	public function testRepeatedLockKeepsTheLock(): void
+	{
+		$file = TEMP_DIR . '/repeated.sqlite';
+		$first = $this->createDriver($file);
+		$second = $this->createDriver($file);
+
+		$first->lock();
+		$first->lock();
+		Assert::exception(fn() => $second->lock(), LockException::class, 'Unable to acquire a lock.');
+
+		$first->unlock();
+		$second->lock();
+		$second->unlock();
+	}
+
+
+	public function testLockFailureReportsItsCause(): void
+	{
+		$driver = $this->createDriver(TEMP_DIR . '/missing-dir/db.sqlite');
+
+		$e = Assert::exception(fn() => $driver->lock(), LockException::class, 'Unable to acquire a lock.');
+		Assert::contains('db.sqlite.lock', $e->getPrevious()->getMessage());
+
+		// when an error handler swallows the fopen() warning, an older unrelated error must not be reported as the cause
+		@file_get_contents(TEMP_DIR . '/unrelated'); // @ - the failure is intentional
+		set_error_handler(fn(): bool => true);
+		try {
+			$e = Assert::exception(fn() => $driver->lock(), LockException::class, 'Unable to acquire a lock.');
+		} finally {
+			restore_error_handler();
+		}
+		Assert::null($e->getPrevious());
+	}
+
+
 	public function testLockIsReleasedWhenHandleIsClosed(): void
 	{
 		$file = TEMP_DIR . '/closed.sqlite';

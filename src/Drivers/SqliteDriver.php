@@ -85,11 +85,16 @@ class SqliteDriver extends BaseDriver implements IDriver
 
 	public function lock(): void
 	{
+		if ($this->lockHandle !== null) {
+			return; // already locked; another handle would wait for this one until the timeout
+		}
+
 		$file = $this->getDatabaseFile();
 		if ($file === null) {
 			return;
 		}
 
+		error_clear_last(); // an error handler may swallow the fopen() warning, then error_get_last() keeps an older error
 		$handle = @fopen($file . '.lock', 'c'); // @ - error is converted to LockException
 		if ($handle === false) {
 			throw new LockException('Unable to acquire a lock.', 0, $this->createLastErrorException());
