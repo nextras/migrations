@@ -39,6 +39,13 @@ interface IDriver
 
 
 	/**
+	 * Returns whether the database rolls back DDL statements (CREATE TABLE, ALTER TABLE, ...) with the transaction.
+	 * Databases which commit DDL statements implicitly (MySQL) cannot run all migrations in a single transaction.
+	 */
+	public function supportsTransactionalDdl(): bool;
+
+
+	/**
 	 * Starts transaction.
 	 */
 	public function beginTransaction(): void;

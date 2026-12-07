@@ -25,6 +25,7 @@ nextras_migrations:
     driver: pgsql                          # pgsql, mysql or sqlite
     dbal: nextras                          # nextras, nette, doctrine or dibi
     with_dummy_data: '%kernel.debug%'
+    transactions: perRun                   # perRun, perMigration or none, see Transactions in docs/default.md
 ```
 
 With the `pgsql` driver, the `extra_schemas` option lists other schemas which reset empties, see [PostgreSQL notes](default.md#postgresql).

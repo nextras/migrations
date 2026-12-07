@@ -22,10 +22,14 @@ abstract class BaseCommand extends Command
 	protected IPrinter $printer;
 
 
+	/**
+	 * @param  Runner::TRANSACTIONS_*|null $transactions
+	 */
 	public function __construct(
 		protected IDriver $driver,
 		protected IConfiguration $config,
 		?IPrinter $printer = null,
+		protected ?string $transactions = null,
 	)
 	{
 		$this->printer = $printer ?? new Console();
@@ -38,7 +42,7 @@ abstract class BaseCommand extends Command
 	 */
 	protected function runMigrations(string $mode, IConfiguration $config): int
 	{
-		$runner = new Runner($this->driver, $this->printer);
+		$runner = new Runner($this->driver, $this->printer, $this->transactions);
 		$runner->run($mode, $config);
 
 		return 0;

@@ -31,7 +31,7 @@ class FinderLogicalNameTest extends Tester\TestCase
 		$this->finder = Mockery::mock(Nextras\Migrations\Engine\Finder::class)
 			->shouldAllowMockingProtectedMethods()
 			->shouldDeferMissing()
-			->shouldReceive('getChecksum')
+			->shouldReceive('getContent')->andReturn('')
 			->getMock();
 
 		$group = new Group();

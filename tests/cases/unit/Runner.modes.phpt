@@ -238,6 +238,7 @@ class RunnerModesTest extends Tester\TestCase
 			'beginTransaction',
 			'insertMigration data/002.sql',
 			'rollbackTransaction',
+			'getAllMigrations', // checks what the rollback left in the database
 			'unlock',
 		], $this->driver->log);
 
