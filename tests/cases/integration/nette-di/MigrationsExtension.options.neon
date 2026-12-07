@@ -1,0 +1,15 @@
+extensions:
+	migrations: Nextras\Migrations\Bridges\NetteDI\MigrationsExtension
+
+migrations:
+	dir: migrations
+	driver: sqlite
+	dbal: dibi
+	printer: psrLog
+	withDummyData: true
+	phpParams:
+		foo: bar
+
+services:
+	- Dibi\Connection([driver: sqlite3, database: ':memory:'])
+	- Psr\Log\NullLogger

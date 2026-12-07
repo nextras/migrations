@@ -70,6 +70,25 @@ class StructureDiffGeneratorTest extends IntegrationTestCase
 	}
 
 
+	public function testIgnoredQueries(): void
+	{
+		$this->connection->executeStatement('ALTER TABLE author DROP COLUMN name');
+		$this->connection->executeStatement('DROP TABLE book');
+
+		$queries = explode(";\n", rtrim($this->generateDiff(), ";\n"));
+		$ignoredQueries = preg_grep('~^ALTER TABLE \W?author\W? ADD \W?name\W?~', $queries);
+		Assert::count(1, $ignoredQueries);
+		file_put_contents(TEMP_DIR . '/ignored.sql', implode(";\r\n", $ignoredQueries) . ";\r\n");
+
+		$generator = new StructureDiffGenerator($this->entityManager, TEMP_DIR . '/ignored.sql');
+		Assert::same('sql', $generator->getExtension());
+
+		$diff = $generator->generateContent();
+		Assert::same(implode(";\n", array_diff($queries, $ignoredQueries)) . ";\n", $diff);
+		Assert::match('~CREATE TABLE \W?book\W?~', $diff);
+	}
+
+
 	public function testSchemaAssetsFilterIsRestored(): void
 	{
 		$configuration = $this->connection->getConfiguration();

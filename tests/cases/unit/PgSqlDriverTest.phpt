@@ -37,6 +37,38 @@ class PgSqlDriverTest extends Tester\TestCase
 	}
 
 
+	public function testLock(): void
+	{
+		$dbal = Mockery::mock(Nextras\Migrations\IDbal::class);
+		$dbal->shouldReceive('exec')->once()->ordered()->with('SELECT pg_advisory_lock(-2099128779216184107)');
+		$dbal->shouldReceive('exec')->once()->ordered()->with('SELECT pg_advisory_unlock(-2099128779216184107)');
+
+		$driver = new Nextras\Migrations\Drivers\PgSqlDriver($dbal);
+		$driver->lock();
+		$driver->unlock();
+
+		Mockery::close();
+		Assert::true(true);
+	}
+
+
+	public function testLockFailure(): void
+	{
+		$dbal = Mockery::mock(Nextras\Migrations\IDbal::class);
+		$dbal->shouldReceive('exec')->andThrow(new \RuntimeException('canceling statement due to lock timeout'));
+
+		$driver = new Nextras\Migrations\Drivers\PgSqlDriver($dbal);
+
+		$e = Assert::exception(fn() => $driver->lock(), Nextras\Migrations\LockException::class, 'Unable to acquire a lock.');
+		Assert::same('canceling statement due to lock timeout', $e->getPrevious()->getMessage());
+
+		$e = Assert::exception(fn() => $driver->unlock(), Nextras\Migrations\LockException::class, 'Unable to release a lock.');
+		Assert::same('canceling statement due to lock timeout', $e->getPrevious()->getMessage());
+
+		Mockery::close();
+	}
+
+
 	protected function provideEmptyDatabaseData(): array
 	{
 		return [

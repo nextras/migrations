@@ -34,10 +34,30 @@ class BaseDriverTest extends Tester\TestCase
 			$dbal->shouldReceive('exec')->once()->ordered()->with($expectedQuery);
 		}
 
-		$driver->loadFile(Tester\FileMock::create($content));
+		Assert::same(count($expectedQueries), $driver->loadFile(Tester\FileMock::create($content)));
 
 		Mockery::close();
-		Assert::true(true);
+	}
+
+
+	public function testLoadMissingFile(): void
+	{
+		$dbal = Mockery::mock(Nextras\Migrations\IDbal::class);
+		$dbal->shouldReceive('exec')->never();
+
+		$driver = Mockery::mock(Nextras\Migrations\Drivers\BaseDriver::class, [$dbal]);
+		$driver->shouldAllowMockingProtectedMethods();
+		$driver->shouldDeferMissing();
+		$driver->shouldReceive('createMultiQueryParser')->andReturn(new MySqlMultiQueryParser());
+
+		$e = Assert::exception(
+			fn() => $driver->loadFile(TEMP_DIR . '/missing.sql'),
+			Nextras\Migrations\IOException::class,
+			"Cannot open file '" . TEMP_DIR . "/missing.sql'.",
+		);
+		Assert::type(Nextras\MultiQueryParser\Exception\RuntimeException::class, $e->getPrevious());
+
+		Mockery::close();
 	}
 
 

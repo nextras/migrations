@@ -164,6 +164,125 @@ class OrderResolverTest extends Tester\TestCase
 	}
 
 
+	public function testResetIgnoresExecutedMigrations(): void
+	{
+		$resolver = new OrderResolver;
+
+		$groupA = $this->createGroup('structures');
+		$migrationA = $this->createMigration($groupA->name, '1s', 'changed checksum');
+		$migrationB = $this->createMigration($groupA->name, '2s', null, false);
+		$migrationC = $this->createMigration($groupA->name, '3s');
+		$migrationD = $this->createMigration('unknown', '4u');
+		$fileA = $this->createFile('1s', $groupA);
+		$fileB = $this->createFile('2s', $groupA);
+
+		Assert::same([$fileA, $fileB], $resolver->resolve(
+			[$migrationA, $migrationB, $migrationC, $migrationD],
+			[$groupA],
+			[$fileB, $fileA],
+			Runner::MODE_RESET
+		));
+	}
+
+
+	public function testResetValidatesGroups(): void
+	{
+		$resolver = new OrderResolver;
+
+		$groupB = $this->createGroup('data', true, ['structures']);
+
+		Assert::exception(
+			fn() => $resolver->resolve([], [$groupB], [], Runner::MODE_RESET),
+			Nextras\Migrations\LogicException::class,
+			'Group "data" depends on unknown group "structures".',
+		);
+	}
+
+
+	public function testErrorUnsupportedMode(): void
+	{
+		$resolver = new OrderResolver;
+
+		Assert::exception(
+			fn() => $resolver->resolve([], [], [], Runner::MODE_INIT),
+			Nextras\Migrations\LogicException::class,
+			'Unsupported mode.',
+		);
+	}
+
+
+	public function testSecondRunContinueSkipsExecutedMigrationsOfDisabledGroup(): void
+	{
+		$resolver = new OrderResolver;
+
+		$groupA = $this->createGroup('structures');
+		$groupB = $this->createGroup('dummy-data', false, ['structures']);
+
+		$migrationA = $this->createMigration($groupA->name, '1s');
+		$migrationB = $this->createMigration($groupB->name, '2d');
+		$migrationC = $this->createMigration($groupB->name, '3d');
+
+		$fileA = $this->createFile('1s', $groupA);
+		$fileD = $this->createFile('4s', $groupA);
+
+		// 1s 2d 3d 4s*, files of a disabled group are not found and their migrations need not exist
+		Assert::same([$fileD], $resolver->resolve(
+			[$migrationA, $migrationB, $migrationC],
+			[$groupA, $groupB],
+			[$fileA, $fileD],
+			Runner::MODE_CONTINUE
+		));
+	}
+
+
+	public function testTransitiveTopologicalOrder(): void
+	{
+		$resolver = new OrderResolver();
+
+		$groupA = $this->createGroup('a');
+		$groupB = $this->createGroup('b', true, ['a']);
+		$groupC = $this->createGroup('c', true, ['b']);
+
+		$fileA = $this->createFile('foo', $groupA);
+		$fileB = $this->createFile('foo', $groupB);
+		$fileC = $this->createFile('foo', $groupC);
+		$fileD = $this->createFile('bar', $groupC);
+
+		Assert::same([$fileD, $fileA, $fileB, $fileC], $resolver->resolve(
+			[],
+			[$groupC, $groupB, $groupA],
+			[$fileC, $fileA, $fileD, $fileB],
+			Runner::MODE_RESET
+		));
+	}
+
+
+	public function testNewMigrationInIndependentGroupMayPrecedeExecutedOnes(): void
+	{
+		$resolver = new OrderResolver();
+
+		$groupA = $this->createGroup('a');
+		$groupB = $this->createGroup('b', true, ['a']);
+		$groupC = $this->createGroup('c', true, ['a']);
+
+		$migrationA = $this->createMigration($groupA->name, '1a');
+		$migrationB = $this->createMigration($groupB->name, '4b');
+
+		$fileA = $this->createFile('1a', $groupA);
+		$fileB = $this->createFile('4b', $groupB);
+		$fileC = $this->createFile('2c', $groupC);
+		$fileD = $this->createFile('5b', $groupB);
+
+		// 1a 2c* 4b 5b*, groups b and c do not depend on each other
+		Assert::same([$fileC, $fileD], $resolver->resolve(
+			[$migrationA, $migrationB],
+			[$groupA, $groupB, $groupC],
+			[$fileA, $fileB, $fileC, $fileD],
+			Runner::MODE_CONTINUE
+		));
+	}
+
+
 	public function testRunWithDisabledGroups(): void
 	{
 		$groupA = $this->createGroup('structures');
