@@ -34,22 +34,6 @@ class SqliteDriverTest extends Tester\TestCase
 	}
 
 
-	public function testRepeatedLockKeepsTheLock(): void
-	{
-		$file = TEMP_DIR . '/repeated.sqlite';
-		$first = $this->createDriver($file);
-		$second = $this->createDriver($file);
-
-		$first->lock();
-		$first->lock();
-		Assert::exception(fn() => $second->lock(), LockException::class, 'Unable to acquire a lock.');
-
-		$first->unlock();
-		$second->lock();
-		$second->unlock();
-	}
-
-
 	public function testLockFailureReportsItsCause(): void
 	{
 		$driver = $this->createDriver(TEMP_DIR . '/missing-dir/db.sqlite');

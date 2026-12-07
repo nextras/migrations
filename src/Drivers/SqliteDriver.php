@@ -85,10 +85,6 @@ class SqliteDriver extends BaseDriver implements IDriver
 
 	public function lock(): void
 	{
-		if ($this->lockHandle !== null) {
-			return; // already locked; another handle would wait for this one until the timeout
-		}
-
 		$file = $this->getDatabaseFile();
 		if ($file === null) {
 			return;
