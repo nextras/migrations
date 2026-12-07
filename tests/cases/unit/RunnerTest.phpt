@@ -87,6 +87,7 @@ class RunnerTest extends Tester\TestCase
 		$this->driver->shouldReceive('unlock')->once()->ordered();
 
 		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), \Error::class, 'Call to undefined function foo()');
+		$this->assertNoResultPrinted();
 	}
 
 
@@ -98,6 +99,31 @@ class RunnerTest extends Tester\TestCase
 		$this->driver->shouldReceive('unlock')->once()->ordered();
 
 		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), \RuntimeException::class, 'database is locked');
+		$this->assertNoResultPrinted();
+	}
+
+
+	public function testFailedRollbackDoesNotHideMigrationFailure(): void
+	{
+		// SQLite has already rolled back after "INSERT OR ROLLBACK", so ROLLBACK fails
+		$this->handler->shouldReceive('execute')->andThrow(new \RuntimeException('UNIQUE constraint failed'));
+		$this->driver->shouldReceive('rollbackTransaction')->once()->ordered()->andThrow(new \RuntimeException('cannot rollback - no transaction is active'));
+		$this->driver->shouldReceive('unlock')->once()->ordered();
+
+		$e = Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), ExecutionException::class, 'Executing migration "%a%001.sql" has failed.');
+		Assert::same('UNIQUE constraint failed', $e->getPrevious()->getMessage());
+	}
+
+
+	public function testFailedRollbackDoesNotHideCommitFailure(): void
+	{
+		// SQLite has already rolled back after "database or disk is full", so ROLLBACK fails
+		$this->driver->shouldReceive('commitTransaction')->andThrow(new \RuntimeException('database or disk is full'));
+		$this->driver->shouldReceive('rollbackTransaction')->once()->ordered()->andThrow(new \RuntimeException('cannot rollback - no transaction is active'));
+		$this->driver->shouldReceive('unlock')->once()->ordered();
+
+		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), \RuntimeException::class, 'database or disk is full');
+		$this->assertNoResultPrinted();
 	}
 
 
@@ -108,6 +134,7 @@ class RunnerTest extends Tester\TestCase
 		$this->driver->shouldReceive('unlock')->once();
 
 		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), \RuntimeException::class, 'database is locked');
+		$this->assertNoResultPrinted();
 	}
 
 
@@ -121,13 +148,23 @@ class RunnerTest extends Tester\TestCase
 	}
 
 
-	public function testFailedUnlockKeepsOriginalException(): void
+	public function testFailedUnlockDoesNotHideOriginalException(): void
 	{
+		// with a printer that does not rethrow, reporting the unlock failure instead would make run() return normally
 		$this->driver->shouldReceive('createTable')->andThrow(new \RuntimeException('database is locked'));
+		$this->driver->shouldReceive('unlock')->once()->andThrow(new LockException('Unable to release a lock.', 0, new \RuntimeException('connection lost')));
+
+		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), \RuntimeException::class, 'database is locked');
+		$this->assertNoResultPrinted();
+	}
+
+
+	public function testFailedUnlockAfterSuccessIsReported(): void
+	{
 		$this->driver->shouldReceive('unlock')->once()->andThrow(new LockException('Unable to release a lock.'));
 
-		$e = Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), LockException::class, 'Unable to release a lock.');
-		Assert::same('database is locked', $e->getPrevious()->getMessage());
+		Assert::exception(fn() => $this->runner->run(Runner::MODE_CONTINUE), LockException::class, 'Unable to release a lock.');
+		Assert::same('ERROR: Unable to release a lock.', end($this->printer->lines));
 	}
 
 
@@ -135,6 +172,12 @@ class RunnerTest extends Tester\TestCase
 	{
 		parent::tearDown();
 		Mockery::close();
+	}
+
+
+	private function assertNoResultPrinted(): void
+	{
+		Assert::same([], preg_grep('#^(OK|ERROR:)#', $this->printer->lines));
 	}
 }
 

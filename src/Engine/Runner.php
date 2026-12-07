@@ -19,7 +19,6 @@ use Nextras\Migrations\IConfiguration;
 use Nextras\Migrations\IDriver;
 use Nextras\Migrations\IExtensionHandler;
 use Nextras\Migrations\IPrinter;
-use Nextras\Migrations\LockException;
 use Nextras\Migrations\LogicException;
 
 
@@ -116,15 +115,18 @@ class Runner
 					$this->printer->printExecute($file, $queriesCount, microtime(true) - $time);
 				}
 
-			} finally {
-				// also when a DBAL exception or an Error is thrown, a long-running process would keep the lock otherwise
-				$this->driver->unlock();
+			} catch (\Throwable $e) {
+				// also for a DBAL exception or an Error, a long-running process would keep the lock otherwise
+				try {
+					$this->driver->unlock();
+				} catch (\Throwable) {
+					// an unlock failure must not hide the original exception
+				}
+				throw $e;
 			}
 
+			$this->driver->unlock();
 			$this->printer->printDone();
-
-		} catch (LockException $e) {
-			$this->printer->printError($e);
 
 		} catch (Exception $e) {
 			$this->printer->printError($e);
@@ -170,7 +172,11 @@ class Runner
 
 		} catch (\Throwable $e) {
 			// also when COMMIT fails: SQLite then keeps the transaction open, and the next run on this connection would see it as committed
-			$this->driver->rollbackTransaction();
+			try {
+				$this->driver->rollbackTransaction();
+			} catch (\Throwable) {
+				// a rollback failure must not hide the original exception, e.g. SQLite has already rolled back after "database or disk is full"
+			}
 			throw $e;
 		}
 
