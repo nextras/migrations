@@ -8,9 +8,17 @@
 namespace NextrasTests\Migrations;
 
 use Doctrine\DBAL\Connection;
+use Nextras\Migrations\Bridges\DoctrineDbal\DoctrineAdapter;
+use Nextras\Migrations\Bridges\DoctrineOrm\StructureDiffGenerator;
+use Nextras\Migrations\Bridges\NextrasDbal\NextrasAdapter;
+use Nextras\Migrations\Bridges\PsrLog\PsrLogPrinter;
 use Nextras\Migrations\Bridges\SymfonyBundle\DependencyInjection\Configuration;
 use Nextras\Migrations\Bridges\SymfonyBundle\DependencyInjection\NextrasMigrationsExtension;
+use Nextras\Migrations\Configurations\DefaultConfiguration;
+use Nextras\Migrations\Drivers\MySqlDriver;
 use Nextras\Migrations\Drivers\PgSqlDriver;
+use Nextras\Migrations\Drivers\SqliteDriver;
+use Nextras\Migrations\Printers\Console;
 use Nextras\Migrations\IDbal;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -191,6 +199,60 @@ class SymfonyBundleTest extends TestCase
 			'$schema' => 'custom',
 			'$extraSchemas' => ['accounting'],
 		], $arguments);
+	}
+
+
+	public function testDefaultServices(): void
+	{
+		$container = new ContainerBuilder();
+		(new NextrasMigrationsExtension())->load([['driver' => 'mysql']], $container);
+
+		Assert::same(DoctrineAdapter::class, $container->getDefinition('nextras_migrations.dbal')->getClass());
+		Assert::same(MySqlDriver::class, $container->getDefinition('nextras_migrations.driver')->getClass());
+		Assert::same(Console::class, $container->getDefinition('nextras_migrations.printer')->getClass());
+		Assert::same(StructureDiffGenerator::class, $container->getDefinition('nextras_migrations.structure_diff_generator')->getClass());
+
+		$configuration = $container->getDefinition('nextras_migrations.configuration');
+		Assert::same(DefaultConfiguration::class, $configuration->getClass());
+		Assert::same('%kernel.project_dir%/migrations', $configuration->getArgument(0));
+		Assert::false($configuration->getArgument(2)); // with_dummy_data
+		Assert::same([], $configuration->getArgument(3)); // php_params
+
+		Assert::same(
+			['nextras_migrations.continue_command', 'nextras_migrations.create_command', 'nextras_migrations.reset_command', 'nextras_migrations.status_command'],
+			array_keys($container->findTaggedServiceIds('console.command')),
+		);
+	}
+
+
+	public function testOptions(): void
+	{
+		$container = new ContainerBuilder();
+		$container->register('app.logger', \stdClass::class);
+		(new NextrasMigrationsExtension())->load([[
+			'dir' => '/app/migrations',
+			'dbal' => 'nextras',
+			'driver' => 'sqlite',
+			'printer' => 'psrLog',
+			'diff_generator' => false,
+			'with_dummy_data' => true,
+			'php_params' => ['foo' => 'bar', 'logger' => '@app.logger', 'at' => '@'],
+		]], $container);
+
+		Assert::same(NextrasAdapter::class, $container->getDefinition('nextras_migrations.dbal')->getClass());
+		Assert::same(SqliteDriver::class, $container->getDefinition('nextras_migrations.driver')->getClass());
+		Assert::same(PsrLogPrinter::class, $container->getDefinition('nextras_migrations.printer')->getClass());
+		Assert::false($container->hasDefinition('nextras_migrations.structure_diff_generator'));
+
+		$configuration = $container->getDefinition('nextras_migrations.configuration');
+		Assert::same('/app/migrations', $configuration->getArgument(0));
+		Assert::true($configuration->getArgument(2));
+		Assert::same([
+			'foo' => 'bar',
+			'logger' => $container->getDefinition('app.logger'),
+			'at' => '@',
+		], $configuration->getArgument(3));
+		Assert::same([['setStructureDiffGenerator', [null]]], $configuration->getMethodCalls());
 	}
 
 

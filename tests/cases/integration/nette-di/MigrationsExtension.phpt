@@ -168,6 +168,70 @@ class MigrationsExtensionTest extends TestCase
 	}
 
 
+	public function testOptions(): void
+	{
+		if (!interface_exists(\Psr\Log\LoggerInterface::class)) {
+			Environment::skip('psr/log is not installed.');
+		}
+
+		$container = $this->createContainer('options');
+
+		Assert::type(Nextras\Migrations\Bridges\PsrLog\PsrLogPrinter::class, $container->getByType(Nextras\Migrations\IPrinter::class));
+		Assert::same(['foo' => 'bar'], $container->getService('migrations.extensionHandler.php')->getParameters());
+
+		$configuration = $container->getService('migrations.configuration');
+		$groups = $configuration->getGroups();
+		Assert::same(['structures', 'basic-data', 'dummy-data'], array_map(fn(Nextras\Migrations\Entities\Group $group): string => $group->name, $groups));
+		Assert::true($groups[2]->enabled);
+		Assert::same(['sql', 'php'], array_keys($configuration->getExtensionHandlers()));
+	}
+
+
+	/**
+	 * @dataProvider providePrinterData
+	 */
+	public function testPrinter(string $config): void
+	{
+		$container = $this->createContainer($config);
+
+		$command = $container->getByType(Nextras\Migrations\Bridges\SymfonyConsole\ContinueCommand::class);
+		Assert::type(Nextras\Migrations\Printers\DevNull::class, (fn() => $this->printer)->call($command));
+	}
+
+
+	public function providePrinterData(): array
+	{
+		return [
+			['printer.autowired'],
+			['printer.service'],
+			['printer.statement'],
+		];
+	}
+
+
+	/**
+	 * @dataProvider provideInvalidOptionData
+	 */
+	public function testInvalidOption(string $config, string $message): void
+	{
+		Assert::exception(
+			fn() => $this->createContainer($config),
+			Nextras\Migrations\LogicException::class,
+			$message,
+		);
+	}
+
+
+	public function provideInvalidOptionData(): array
+	{
+		return [
+			['invalid.dbal', 'Invalid dbal value'],
+			['invalid.driver', 'Invalid driver value.'],
+			['invalid.printer', 'Invalid printer value'],
+		];
+	}
+
+
 	public function testMultipleRegistrations(): void
 	{
 		$container = $this->createContainer('multipleRegistrations');

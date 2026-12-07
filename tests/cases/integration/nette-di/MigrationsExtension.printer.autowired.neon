@@ -1,0 +1,12 @@
+extensions:
+	migrations: Nextras\Migrations\Bridges\NetteDI\MigrationsExtension
+
+migrations:
+	dir: migrations
+	driver: sqlite
+	dbal: dibi
+	printer: null
+
+services:
+	- Dibi\Connection([driver: sqlite3, database: ':memory:'])
+	- Nextras\Migrations\Printers\DevNull
