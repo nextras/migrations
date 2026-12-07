@@ -1,6 +1,6 @@
 # Nextras Migrations
 
-- **Supported databases:** PostgreSQL, MySQL, SQLite (see [SQLite notes](#sqlite))
+- **Supported databases:** PostgreSQL (see [PostgreSQL notes](#postgresql)), MySQL, SQLite (see [SQLite notes](#sqlite))
 - **Supported DBALs:** [Nextras DBAL](https://github.com/nextras/dbal), [Nette Database](https://github.com/nette/database), [Doctrine DBAL](https://github.com/doctrine/dbal) and [dibi](https://github.com/dg/dibi)
 - **Integrations:** [Nette Extension](nette-extension.md), [Symfony Bundle](symfony-bundle.md), [Symfony Console](symfony-console.md) and [plain PHP](plain-php.md)
 
@@ -58,6 +58,21 @@ migrations/
 Migrations can be written as a file with any extension that has a defined extension handler. The two built-in extension handlers are SQL and PHP. Migrations can be written manually or generated through a diff generator. The only built-in diff generator is a `structures` generator for Doctrine.
 
 The Doctrine generator never drops tables or sequences that are not mapped to entities, such as the migrations table itself. It can still drop columns, indexes and foreign keys of mapped tables, so review the generated SQL before running it. With Doctrine ORM 3 this includes foreign keys from mapped tables to unmapped ones, which ORM 2 keeps. To leave such queries out of generated migrations, list them in a file passed as the `ignoredQueriesFile` option (`ignored_queries_file` in Symfony).
+
+## PostgreSQL
+
+The migrations table is in the `public` schema, or in the schema passed as the third argument of `PgSqlDriver`. Reset drops this schema and creates it again. If your migrations use other schemas as well, pass them as the `extraSchemas` argument and reset drops and creates them too:
+
+```php
+$driver = new Drivers\PgSqlDriver($dbal, 'migrations', 'public', ['accounting', 'audit']);
+```
+
+```neon
+migrations:
+	driver: Nextras\Migrations\Drivers\PgSqlDriver(extraSchemas: [accounting, audit])
+```
+
+Reset creates these schemas even if they did not exist before, so migrations must not create them with a plain `CREATE SCHEMA` (use `CREATE SCHEMA IF NOT EXISTS`).
 
 ## SQLite
 
