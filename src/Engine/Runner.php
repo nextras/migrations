@@ -98,31 +98,35 @@ class Runner
 			$this->driver->setupConnection();
 			$this->driver->lock();
 
-			$this->printer->printIntro($mode);
-			if ($mode === self::MODE_RESET) {
-				$this->driver->emptyDatabase();
+			try {
+				$this->printer->printIntro($mode);
+				if ($mode === self::MODE_RESET) {
+					$this->driver->emptyDatabase();
+				}
+
+				$this->driver->createTable();
+				$migrations = $this->driver->getAllMigrations();
+				$files = $this->finder->find($this->groups, array_keys($this->extensionsHandlers));
+				$toExecute = $this->orderResolver->resolve($migrations, $this->groups, $files, $mode);
+				$this->printer->printToExecute($toExecute);
+
+				foreach ($toExecute as $file) {
+					$time = microtime(true);
+					$queriesCount = $this->execute($file);
+					$this->printer->printExecute($file, $queriesCount, microtime(true) - $time);
+				}
+
+			} finally {
+				// also when a DBAL exception or an Error is thrown, a long-running process would keep the lock otherwise
+				$this->driver->unlock();
 			}
 
-			$this->driver->createTable();
-			$migrations = $this->driver->getAllMigrations();
-			$files = $this->finder->find($this->groups, array_keys($this->extensionsHandlers));
-			$toExecute = $this->orderResolver->resolve($migrations, $this->groups, $files, $mode);
-			$this->printer->printToExecute($toExecute);
-
-			foreach ($toExecute as $file) {
-				$time = microtime(true);
-				$queriesCount = $this->execute($file);
-				$this->printer->printExecute($file, $queriesCount, microtime(true) - $time);
-			}
-
-			$this->driver->unlock();
 			$this->printer->printDone();
 
 		} catch (LockException $e) {
 			$this->printer->printError($e);
 
 		} catch (Exception $e) {
-			$this->driver->unlock();
 			$this->printer->printError($e);
 		}
 	}
@@ -145,24 +149,30 @@ class Runner
 	{
 		$this->driver->beginTransaction();
 
-		$migration = new Migration;
-		$migration->group = $file->group->name;
-		$migration->filename = $file->name;
-		$migration->checksum = $file->checksum;
-		$migration->executedAt = new DateTime('now');
-
-		$this->driver->insertMigration($migration);
-
 		try {
-			$queriesCount = $this->getExtension($file->extension)->execute($file);
+			$migration = new Migration;
+			$migration->group = $file->group->name;
+			$migration->filename = $file->name;
+			$migration->checksum = $file->checksum;
+			$migration->executedAt = new DateTime('now');
 
-		} catch (\Exception $e) {
+			$this->driver->insertMigration($migration);
+
+			try {
+				$queriesCount = $this->getExtension($file->extension)->execute($file);
+
+			} catch (\Exception $e) {
+				throw new ExecutionException(sprintf('Executing migration "%s" has failed.', $file->path), 0, $e);
+			}
+
+			$this->driver->markMigrationAsReady($migration);
+			$this->driver->commitTransaction();
+
+		} catch (\Throwable $e) {
+			// also when COMMIT fails: SQLite then keeps the transaction open, and the next run on this connection would see it as committed
 			$this->driver->rollbackTransaction();
-			throw new ExecutionException(sprintf('Executing migration "%s" has failed.', $file->path), 0, $e);
+			throw $e;
 		}
-
-		$this->driver->markMigrationAsReady($migration);
-		$this->driver->commitTransaction();
 
 		return $queriesCount;
 	}
