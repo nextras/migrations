@@ -127,7 +127,7 @@ abstract class IntegrationTestCase extends TestCase
 				'driver' => match ($options['driver']) {
 					'mysql' => 'mysqli',
 					'pgsql' => 'postgre',
-					'sqlite' => 'sqlite3', // Dibi 4.0 has only Sqlite3Driver, newer versions keep it as an alias
+					'sqlite' => 'sqlite',
 				},
 			], $options['driver'] === 'sqlite' ? ['database' => $this->getSqliteFile()] : []))),
 			'doctrine' => new DoctrineAdapter($this->createDoctrineConnection($options)),
