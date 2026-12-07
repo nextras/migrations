@@ -17,6 +17,8 @@ migrations:
 	withDummyData: %debugMode%
 ```
 
+With the `pgsql` driver, the `extraSchemas` option lists other schemas which reset empties, see [PostgreSQL notes](default.md#postgresql).
+
 
 ## Configuration of Custom Groups
 

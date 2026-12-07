@@ -32,6 +32,7 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 		'dir' => null,
 		'phpParams' => [],
 		'driver' => null,
+		'extraSchemas' => [],    // pgsql only
 		'dbal' => null,
 		'printer' => 'console',
 		'groups' => null,        // null|array
@@ -72,7 +73,8 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 
 		// driver
 		Validators::assertField($config, 'driver', 'null|string|Nette\DI\Definitions\Statement');
-		$driver = $this->getDriverDefinition($config['driver'], $dbal);
+		Validators::assertField($config, 'extraSchemas', 'string[]');
+		$driver = $this->getDriverDefinition($config['driver'], $dbal, $config['extraSchemas']);
 
 		// printer
 		Validators::assertField($config, 'printer', 'null|string|Nette\DI\Definitions\Statement');
@@ -195,9 +197,20 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 	}
 
 
-	private function getDriverDefinition(null|string|Statement $driver, string|ServiceDefinition $dbal): string|ServiceDefinition
+	/**
+	 * @param string[] $extraSchemas
+	 */
+	private function getDriverDefinition(null|string|Statement $driver, string|ServiceDefinition $dbal, array $extraSchemas): string|ServiceDefinition
 	{
-		$factory = $this->getDriverFactory($driver, $dbal);
+		if ($extraSchemas !== [] && $driver !== 'pgsql') {
+			throw new Nextras\Migrations\LogicException("Option 'extraSchemas' requires 'driver: pgsql'. If you configure the driver yourself, pass the schemas to its constructor.");
+		}
+
+		if (in_array('', $extraSchemas, true)) {
+			throw new Nextras\Migrations\LogicException("Option 'extraSchemas' must not contain an empty schema name.");
+		}
+
+		$factory = $this->getDriverFactory($driver, $dbal, $extraSchemas);
 
 		if ($factory) {
 			return $this->getContainerBuilder()
@@ -214,13 +227,21 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 	}
 
 
-	private function getDriverFactory(null|string|Statement $driver, string|ServiceDefinition $dbal): string|Statement|null
+	/**
+	 * @param string[] $extraSchemas
+	 */
+	private function getDriverFactory(null|string|Statement $driver, string|ServiceDefinition $dbal, array $extraSchemas): string|Statement|null
 	{
 		if ($driver instanceof Statement) {
 			return $this->filterArguments([$driver])[0];
 
 		} elseif (is_string($driver) && isset($this->drivers[$driver])) {
-			return new Statement($this->drivers[$driver], [$dbal]);
+			$arguments = [$dbal];
+			if ($extraSchemas !== []) {
+				$arguments['extraSchemas'] = array_values($extraSchemas);
+			}
+
+			return new Statement($this->drivers[$driver], $arguments);
 
 		} else {
 			return null;

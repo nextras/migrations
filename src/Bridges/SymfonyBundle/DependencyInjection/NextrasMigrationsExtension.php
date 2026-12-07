@@ -51,6 +51,20 @@ class NextrasMigrationsExtension extends Extension
 		$driverDefinition = new Definition($this->drivers[$driverAlias]);
 		$driverDefinition->setArgument('$dbal', $dbalDefinition);
 
+		if ($config['extra_schemas'] !== []) {
+			// Symfony < 5.4 does not allow skipping arguments, so pass the default values of the skipped ones
+			foreach ((new \ReflectionMethod($this->drivers[$driverAlias], '__construct'))->getParameters() as $parameter) {
+				if ($parameter->getName() === 'extraSchemas') {
+					break;
+
+				} elseif ($parameter->isDefaultValueAvailable()) {
+					$driverDefinition->setArgument('$' . $parameter->getName(), $parameter->getDefaultValue());
+				}
+			}
+
+			$driverDefinition->setArgument('$extraSchemas', $config['extra_schemas']);
+		}
+
 		$printerAlias = $config['printer'];
 		$printerDefinition = new Definition($this->printers[$printerAlias]);
 		$printerDefinition->setAutowired(true);

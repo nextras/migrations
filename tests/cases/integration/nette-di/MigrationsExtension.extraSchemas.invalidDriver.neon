@@ -1,0 +1,11 @@
+extensions:
+	migrations: Nextras\Migrations\Bridges\NetteDI\MigrationsExtension
+
+migrations:
+	dir: migrations
+	driver: mysql
+	dbal: dibi
+	extraSchemas: [accounting]
+
+services:
+	- Dibi\Connection(%dibiConfig%)
