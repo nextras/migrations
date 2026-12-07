@@ -1,6 +1,6 @@
 # Nextras Migrations
 
-- **Supported databases:** PostgreSQL, MySQL, SQLite (see [SQLite notes](#sqlite))
+- **Supported databases:** PostgreSQL, MySQL (see [MySQL notes](#mysql)), SQLite (see [SQLite notes](#sqlite))
 - **Supported DBALs:** [Nextras DBAL](https://github.com/nextras/dbal), [Nette Database](https://github.com/nette/database), [Doctrine DBAL](https://github.com/doctrine/dbal) and [dibi](https://github.com/dg/dibi)
 - **Integrations:** [Nette Extension](nette-extension.md), [Symfony Bundle](symfony-bundle.md), [Symfony Console](symfony-console.md) and [plain PHP](plain-php.md)
 
@@ -58,6 +58,10 @@ migrations/
 Migrations can be written as a file with any extension that has a defined extension handler. The two built-in extension handlers are SQL and PHP. Migrations can be written manually or generated through a diff generator. The only built-in diff generator is a `structures` generator for Doctrine.
 
 The Doctrine generator never drops tables or sequences that are not mapped to entities, such as the migrations table itself. It can still drop columns, indexes and foreign keys of mapped tables, so review the generated SQL before running it. With Doctrine ORM 3 this includes foreign keys from mapped tables to unmapped ones, which ORM 2 keeps. To leave such queries out of generated migrations, list them in a file passed as the `ignoredQueriesFile` option (`ignored_queries_file` in Symfony).
+
+## MySQL
+
+- `foreign_key_checks = 0` is set on the connection by default, so that migrations can create tables and insert rows regardless of the order of foreign keys. Foreign key checks stay off for the rest of the connection: if your application keeps using the connection after running migrations (for example in tests, or when it migrates on startup), run `SET foreign_key_checks = 1` yourself. To keep the foreign key checks of the connection, pass `disableForeignKeyChecks: false` to the driver, for example `new Drivers\MySqlDriver($dbal, disableForeignKeyChecks: false)` in [plain PHP](plain-php.md) or `driver: Nextras\Migrations\Drivers\MySqlDriver(disableForeignKeyChecks: false)` in the [Nette extension](nette-extension.md). A migration can still turn the checks off itself (`SET foreign_key_checks = 0`) and back on.
 
 ## SQLite
 

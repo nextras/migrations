@@ -11,6 +11,7 @@ namespace Nextras\Migrations\Drivers;
 
 use DateTime;
 use Nextras\Migrations\Entities\Migration;
+use Nextras\Migrations\IDbal;
 use Nextras\Migrations\IDriver;
 use Nextras\Migrations\LockException;
 use Nextras\MultiQueryParser\IMultiQueryParser;
@@ -27,6 +28,15 @@ class MySqlDriver extends BaseDriver implements IDriver
 	private const LOCK_NAME = 'Nextras.Migrations';
 
 
+	/**
+	 * @param bool $disableForeignKeyChecks whether setupConnection() runs SET foreign_key_checks = 0
+	 */
+	public function __construct(IDbal $dbal, string $tableName = 'migrations', protected bool $disableForeignKeyChecks = true)
+	{
+		parent::__construct($dbal, $tableName);
+	}
+
+
 	protected function createMultiQueryParser(): IMultiQueryParser
 	{
 		return new MySqlMultiQueryParser();
@@ -37,7 +47,9 @@ class MySqlDriver extends BaseDriver implements IDriver
 	{
 		parent::setupConnection();
 		$this->dbal->exec('SET NAMES "utf8mb4"');
-		$this->dbal->exec('SET foreign_key_checks = 0');
+		if ($this->disableForeignKeyChecks) {
+			$this->dbal->exec('SET foreign_key_checks = 0');
+		}
 		$this->dbal->exec('SET time_zone = "SYSTEM"');
 		$this->dbal->exec('SET sql_mode = "TRADITIONAL"');
 	}
