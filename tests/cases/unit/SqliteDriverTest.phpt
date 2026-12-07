@@ -39,7 +39,7 @@ class SqliteDriverTest extends Tester\TestCase
 		$driver = $this->createDriver(TEMP_DIR . '/missing-dir/db.sqlite');
 
 		$e = Assert::exception(fn() => $driver->lock(), LockException::class, 'Unable to acquire a lock.');
-		Assert::contains('db.sqlite.lock', $e->getPrevious()->getMessage());
+		Assert::match('fopen(%a?%): Failed to open stream: %a%', $e->getPrevious()->getMessage()); // PHP 8.6 omits the path
 
 		// when an error handler swallows the fopen() warning, an older unrelated error must not be reported as the cause
 		@file_get_contents(TEMP_DIR . '/unrelated'); // @ - the failure is intentional
