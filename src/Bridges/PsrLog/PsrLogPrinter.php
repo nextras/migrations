@@ -43,6 +43,25 @@ class PsrLogPrinter implements IPrinter
 	}
 
 
+	public function printStatus(array $executed, array $toExecute): void
+	{
+		$count = count($executed);
+
+		if ($count > 0) {
+			$this->logger->info('Nextras Migrations: ' . $count . ' migration' . ($count > 1 ? 's have' : ' has') . ' been executed');
+
+		} else {
+			$this->logger->info('Nextras Migrations: no migration has been executed yet');
+		}
+
+		$this->printToExecute($toExecute);
+
+		foreach ($toExecute as $file) {
+			$this->logger->info("Nextras Migrations: {$file->group->name}/{$file->name} needs to be executed");
+		}
+	}
+
+
 	public function printExecute(File $file, int $count, float $time): void
 	{
 		$this->logger->info("Nextras Migrations: {$file->group->name}/{$file->name} successfully executed", [
