@@ -7,7 +7,11 @@
 
 namespace NextrasTests\Migrations;
 
+use Doctrine\DBAL\Connection;
+use Nextras\Migrations\Bridges\SymfonyBundle\DependencyInjection\Configuration;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Tester\Assert;
@@ -20,7 +24,11 @@ require __DIR__ . '/../../../bootstrap.php';
 
 class SymfonyBundleTest extends TestCase
 {
+	private const EXTRA_SCHEMA = 'nextras_migrations_extra';
+
 	private KernelInterface $symfonyKernel;
+
+	private string $driver;
 
 
 	protected function setUp(): void
@@ -30,6 +38,7 @@ class SymfonyBundleTest extends TestCase
 		Environment::lock(__CLASS__, __DIR__ . '/../../../temp');
 
 		$options = Environment::loadData();
+		$this->driver = $options['driver'];
 		$driversConfig = parse_ini_file(__DIR__ . '/../../../drivers.ini', true);
 		$dbalOptions = $driversConfig[$options['driver']];
 
@@ -54,7 +63,18 @@ class SymfonyBundleTest extends TestCase
 			'doctrine_dbal_server_version' => $serverVersion,
 			'nextras_migrations_driver' => $options['driver'],
 			'nextras_migrations_dir' => __DIR__ . "/../../../fixtures/$options[driver]",
+			'nextras_migrations_extra_schemas' => $options['driver'] === 'pgsql' ? [self::EXTRA_SCHEMA] : [],
 		]);
+	}
+
+
+	protected function tearDown(): void
+	{
+		if ($this->driver === 'pgsql') {
+			$this->getConnection()->executeStatement('DROP SCHEMA IF EXISTS "' . self::EXTRA_SCHEMA . '" CASCADE');
+		}
+
+		parent::tearDown();
 	}
 
 
@@ -75,6 +95,48 @@ class SymfonyBundleTest extends TestCase
 		$command = $application->find('migrations:continue');
 		$commandTester = new CommandTester($command);
 		Assert::same(0, $commandTester->execute([]));
+	}
+
+
+	public function testMigrationsResetEmptiesExtraSchemas(): void
+	{
+		if ($this->driver !== 'pgsql') {
+			Environment::skip('PostgreSQL only.');
+		}
+
+		$connection = $this->getConnection();
+		$connection->executeStatement('CREATE SCHEMA "' . self::EXTRA_SCHEMA . '"');
+		$connection->executeStatement('CREATE TABLE "' . self::EXTRA_SCHEMA . '"."roles" ("id" int)');
+
+		$application = new Application($this->symfonyKernel);
+
+		$command = $application->find('migrations:reset');
+		$commandTester = new CommandTester($command);
+		Assert::same(0, $commandTester->execute([]));
+
+		$schemas = $connection->fetchFirstColumn("SELECT schema_name FROM information_schema.schemata WHERE schema_name = '" . self::EXTRA_SCHEMA . "'");
+		$tables = $connection->fetchFirstColumn("SELECT table_name FROM information_schema.tables WHERE table_schema = '" . self::EXTRA_SCHEMA . "'");
+		Assert::same([self::EXTRA_SCHEMA], $schemas);
+		Assert::same([], $tables);
+	}
+
+
+	public function testExtraSchemasRequirePgSqlDriver(): void
+	{
+		Assert::exception(
+			fn() => (new Processor())->processConfiguration(new Configuration(), [
+				['driver' => 'mysql', 'extra_schemas' => ['accounting']],
+			]),
+			InvalidConfigurationException::class,
+			'Invalid configuration for path "nextras_migrations": Option "extra_schemas" is supported only by the "pgsql" driver.',
+		);
+	}
+
+
+	private function getConnection(): Connection
+	{
+		$this->symfonyKernel->boot();
+		return $this->symfonyKernel->getContainer()->get('doctrine')->getConnection();
 	}
 }
 

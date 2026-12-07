@@ -27,6 +27,8 @@ nextras_migrations:
     with_dummy_data: '%kernel.debug%'
 ```
 
+With the `pgsql` driver, the `extra_schemas` option lists other schemas which reset empties, see [PostgreSQL notes](default.md#postgresql).
+
 
 
 ## Usage

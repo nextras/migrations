@@ -18,3 +18,4 @@ doctrine:
 nextras_migrations:
   driver: '%nextras_migrations_driver%'
   dir: '%nextras_migrations_dir%'
+  extra_schemas: '%nextras_migrations_extra_schemas%'

@@ -35,6 +35,10 @@ class Configuration implements ConfigurationInterface
 				->isRequired()
 				->cannotBeEmpty()
 				->end()
+			->arrayNode('extra_schemas')
+				->scalarPrototype()
+					->end()
+				->end()
 			->enumNode('printer')
 				->values(['console', 'psrLog'])
 				->defaultValue('console')
@@ -54,6 +58,12 @@ class Configuration implements ConfigurationInterface
 				->defaultNull()
 				->end()
 			->end();
+
+		$rootNode
+			->validate()
+				->ifTrue(fn(array $config): bool => $config['extra_schemas'] !== [] && $config['driver'] !== 'pgsql')
+				->thenInvalid('Option "extra_schemas" is supported only by the "pgsql" driver.')
+				->end();
 
 		return $treeBuilder;
 	}

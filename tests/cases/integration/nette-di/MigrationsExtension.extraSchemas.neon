@@ -1,0 +1,11 @@
+extensions:
+	migrations: Nextras\Migrations\Bridges\NetteDI\MigrationsExtension
+
+migrations:
+	dir: migrations
+	driver: pgsql
+	dbal: dibi
+	extraSchemas: [accounting, audit]
+
+services:
+	- Dibi\Connection([driver: postgre, lazy: true])

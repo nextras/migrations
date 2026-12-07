@@ -53,6 +53,26 @@ class MigrationsExtensionTest extends TestCase
 	}
 
 
+	public function testPgSqlExtraSchemas(): void
+	{
+		$dic = $this->createContainer('extraSchemas');
+
+		$driver = $dic->getByType(Nextras\Migrations\IDriver::class);
+		Assert::type(Nextras\Migrations\Drivers\PgSqlDriver::class, $driver);
+		Assert::same(['accounting', 'audit'], (fn() => $this->extraSchemas)->call($driver));
+	}
+
+
+	public function testExtraSchemasRequirePgSqlDriver(): void
+	{
+		Assert::exception(
+			fn() => $this->createContainer('extraSchemas.invalidDriver'),
+			Nextras\Migrations\LogicException::class,
+			"Option 'extraSchemas' is supported only by the 'pgsql' driver.",
+		);
+	}
+
+
 	/**
 	 * @dataProvider provideDiffGeneratorData
 	 */

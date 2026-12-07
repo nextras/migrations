@@ -61,15 +61,25 @@ The Doctrine generator never drops tables or sequences that are not mapped to en
 
 ## PostgreSQL
 
-The migrations table is in the `public` schema, or in the schema passed as the third argument of `PgSqlDriver`. Reset drops this schema and creates it again. If your migrations use other schemas as well, pass them as the `extraSchemas` argument and reset drops and creates them too:
-
-```php
-$driver = new Drivers\PgSqlDriver($dbal, 'migrations', 'public', ['accounting', 'audit']);
-```
+The migrations table is in the `public` schema, or in the schema passed as the third argument of `PgSqlDriver`. Reset drops this schema and creates it again. If your migrations use other schemas as well, list them in the extra schemas option and reset drops and creates them too:
 
 ```neon
+# Nette
 migrations:
-	driver: Nextras\Migrations\Drivers\PgSqlDriver(extraSchemas: [accounting, audit])
+	driver: pgsql
+	extraSchemas: [accounting, audit]
+```
+
+```yaml
+# Symfony
+nextras_migrations:
+    driver: pgsql
+    extra_schemas: [accounting, audit]
+```
+
+```php
+// plain PHP
+$driver = new Drivers\PgSqlDriver($dbal, extraSchemas: ['accounting', 'audit']);
 ```
 
 Reset creates these schemas even if they did not exist before, so migrations must not create them with a plain `CREATE SCHEMA` (use `CREATE SCHEMA IF NOT EXISTS`).
