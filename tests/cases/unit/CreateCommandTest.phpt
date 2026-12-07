@@ -171,6 +171,9 @@ class CreateCommandTest extends Tester\TestCase
 
 
 	/**
+	 * Finder skips hidden directories, so they must not count as year or month directories.
+	 * Hidden names sort before digits, which made them the first subdirectory found.
+	 *
 	 * @dataProvider provideNonNumericSubdirectoryData
 	 */
 	public function testNonNumericSubdirectory(array $existingDirectories, string $expectedDirectory): void
@@ -190,10 +193,10 @@ class CreateCommandTest extends Tester\TestCase
 	public function provideNonNumericSubdirectoryData(): array
 	{
 		return [
-			[['archive'], ''],
-			[['archive', '2015'], '/Y'],
-			[['2015/archive'], '/Y'],
-			[['2015/archive', '2015/03'], '/Y/m'],
+			[['.archive'], ''],
+			[['.archive/01', '2015'], '/Y'],
+			[['.archive', '2015/03'], '/Y/m'],
+			[['2015/.archive'], '/Y'],
 		];
 	}
 
