@@ -29,6 +29,19 @@ class EmptyRunTest extends IntegrationTestCase
 	}
 
 
+	public function testStatus(): void
+	{
+		$this->runner->run(Runner::MODE_STATUS);
+		Assert::same([
+			'Nextras Migrations',
+			'STATUS',
+			'No migration has been executed yet.',
+			'No migration needs to be executed.',
+			'OK',
+		], $this->printer->lines);
+	}
+
+
 	protected function getGroups(string $dir): array
 	{
 		return [];

@@ -31,6 +31,11 @@ class DevNull implements IPrinter
 	}
 
 
+	public function printStatus(array $executed, array $toExecute): void
+	{
+	}
+
+
 	public function printExecute(File $file, int $count, float $time): void
 	{
 	}

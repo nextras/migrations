@@ -26,8 +26,8 @@ class MigrationsExtensionTest extends TestCase
 		$dic = $this->createContainer($config);
 
 		Assert::type(Nextras\Migrations\Drivers\MySqlDriver::class, $dic->getByType(Nextras\Migrations\IDriver::class));
-		Assert::count(3, $dic->findByType(Symfony\Component\Console\Command\Command::class));
-		Assert::count(3, $dic->findByTag('kdyby.console.command'));
+		Assert::count(4, $dic->findByType(Symfony\Component\Console\Command\Command::class));
+		Assert::count(4, $dic->findByTag('kdyby.console.command'));
 	}
 
 
@@ -49,7 +49,7 @@ class MigrationsExtensionTest extends TestCase
 		$dic = $this->createContainer('sqlite');
 
 		Assert::type(Nextras\Migrations\Drivers\SqliteDriver::class, $dic->getByType(Nextras\Migrations\IDriver::class));
-		Assert::count(3, $dic->findByType(Symfony\Component\Console\Command\Command::class));
+		Assert::count(4, $dic->findByType(Symfony\Component\Console\Command\Command::class));
 	}
 
 

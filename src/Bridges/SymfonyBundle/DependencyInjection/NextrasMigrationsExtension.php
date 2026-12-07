@@ -114,11 +114,16 @@ class NextrasMigrationsExtension extends Extension
 		$resetCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
 		$resetCommandDefinition->addTag('console.command');
 
+		$statusCommandDefinition = new Definition(Nextras\Migrations\Bridges\SymfonyConsole\StatusCommand::class);
+		$statusCommandDefinition->setArguments([$driverDefinition, $configurationDefinition, $printerDefinition]);
+		$statusCommandDefinition->addTag('console.command');
+
 		$container->addDefinitions([
 			'nextras_migrations.configuration' => $configurationDefinition,
 			'nextras_migrations.continue_command' => $continueCommandDefinition,
 			'nextras_migrations.create_command' => $createCommandDefinition,
 			'nextras_migrations.reset_command' => $resetCommandDefinition,
+			'nextras_migrations.status_command' => $statusCommandDefinition,
 		]);
 
 		$container->addAliases([

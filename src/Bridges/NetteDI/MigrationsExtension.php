@@ -422,6 +422,11 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 			->setType(Nextras\Migrations\Bridges\SymfonyConsole\ResetCommand::class)
 			->setArguments([$driver, $configuration, $printer])
 			->addTag('kdyby.console.command');
+
+		$builder->addDefinition($this->prefix('statusCommand'))
+			->setType(Nextras\Migrations\Bridges\SymfonyConsole\StatusCommand::class)
+			->setArguments([$driver, $configuration, $printer])
+			->addTag('kdyby.console.command');
 	}
 
 

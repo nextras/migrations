@@ -29,6 +29,7 @@ class Runner
 	const MODE_CONTINUE = 'continue';
 	const MODE_RESET = 'reset';
 	const MODE_INIT = 'init';
+	const MODE_STATUS = 'status';
 
 	/** @var array<string, IExtensionHandler> (extension => IExtensionHandler) */
 	private array $extensionsHandlers = [];
@@ -106,13 +107,20 @@ class Runner
 			$this->driver->createTable();
 			$migrations = $this->driver->getAllMigrations();
 			$files = $this->finder->find($this->groups, array_keys($this->extensionsHandlers));
-			$toExecute = $this->orderResolver->resolve($migrations, $this->groups, $files, $mode);
-			$this->printer->printToExecute($toExecute);
 
-			foreach ($toExecute as $file) {
-				$time = microtime(true);
-				$queriesCount = $this->execute($file);
-				$this->printer->printExecute($file, $queriesCount, microtime(true) - $time);
+			if ($mode === self::MODE_STATUS) {
+				$toExecute = $this->orderResolver->resolve($migrations, $this->groups, $files, self::MODE_CONTINUE);
+				$this->printer->printStatus($migrations, $toExecute);
+
+			} else {
+				$toExecute = $this->orderResolver->resolve($migrations, $this->groups, $files, $mode);
+				$this->printer->printToExecute($toExecute);
+
+				foreach ($toExecute as $file) {
+					$time = microtime(true);
+					$queriesCount = $this->execute($file);
+					$this->printer->printExecute($file, $queriesCount, microtime(true) - $time);
+				}
 			}
 
 			$this->driver->unlock();
