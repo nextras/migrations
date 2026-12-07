@@ -53,6 +53,16 @@ class MigrationsExtensionTest extends TestCase
 	}
 
 
+	public function testMySqlDriverForeignKeyChecksOption(): void
+	{
+		$dic = $this->createContainer('mysqlForeignKeyChecks');
+
+		$driver = $dic->getByType(Nextras\Migrations\IDriver::class);
+		Assert::type(Nextras\Migrations\Drivers\MySqlDriver::class, $driver);
+		Assert::false((fn() => $this->disableForeignKeyChecks)->call($driver));
+	}
+
+
 	/**
 	 * @dataProvider provideDiffGeneratorData
 	 */
