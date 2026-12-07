@@ -203,7 +203,11 @@ class MigrationsExtension extends Nette\DI\CompilerExtension
 	private function getDriverDefinition(null|string|Statement $driver, string|ServiceDefinition $dbal, array $extraSchemas): string|ServiceDefinition
 	{
 		if ($extraSchemas !== [] && $driver !== 'pgsql') {
-			throw new Nextras\Migrations\LogicException("Option 'extraSchemas' is supported only by the 'pgsql' driver.");
+			throw new Nextras\Migrations\LogicException("Option 'extraSchemas' requires 'driver: pgsql'. If you configure the driver yourself, pass the schemas to its constructor.");
+		}
+
+		if (in_array('', $extraSchemas, true)) {
+			throw new Nextras\Migrations\LogicException("Option 'extraSchemas' must not contain an empty schema name.");
 		}
 
 		$factory = $this->getDriverFactory($driver, $dbal, $extraSchemas);

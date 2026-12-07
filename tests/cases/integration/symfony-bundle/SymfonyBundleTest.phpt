@@ -9,10 +9,14 @@ namespace NextrasTests\Migrations;
 
 use Doctrine\DBAL\Connection;
 use Nextras\Migrations\Bridges\SymfonyBundle\DependencyInjection\Configuration;
+use Nextras\Migrations\Bridges\SymfonyBundle\DependencyInjection\NextrasMigrationsExtension;
+use Nextras\Migrations\Drivers\PgSqlDriver;
+use Nextras\Migrations\IDbal;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Tester\Assert;
 use Tester\Environment;
@@ -105,6 +109,7 @@ class SymfonyBundleTest extends TestCase
 		}
 
 		$connection = $this->getConnection();
+		$connection->executeStatement('DROP SCHEMA IF EXISTS "' . self::EXTRA_SCHEMA . '" CASCADE'); // left over from a killed run
 		$connection->executeStatement('CREATE SCHEMA "' . self::EXTRA_SCHEMA . '"');
 		$connection->executeStatement('CREATE TABLE "' . self::EXTRA_SCHEMA . '"."roles" ("id" int)');
 
@@ -121,15 +126,61 @@ class SymfonyBundleTest extends TestCase
 	}
 
 
-	public function testExtraSchemasRequirePgSqlDriver(): void
+	/**
+	 * @dataProvider provideInvalidExtraSchemasData
+	 */
+	public function testInvalidExtraSchemas(array $config, string $message): void
 	{
 		Assert::exception(
-			fn() => (new Processor())->processConfiguration(new Configuration(), [
-				['driver' => 'mysql', 'extra_schemas' => ['accounting']],
-			]),
+			fn() => (new Processor())->processConfiguration(new Configuration(), [$config]),
 			InvalidConfigurationException::class,
-			'Invalid configuration for path "nextras_migrations": Option "extra_schemas" is supported only by the "pgsql" driver.',
+			$message,
 		);
+	}
+
+
+	public function provideInvalidExtraSchemasData(): array
+	{
+		return [
+			[
+				['driver' => 'mysql', 'extra_schemas' => ['accounting']],
+				'Invalid configuration for path "nextras_migrations": Option "extra_schemas" is supported only by the "pgsql" driver.',
+			],
+			[
+				['driver' => 'pgsql', 'extra_schemas' => [null]],
+				'Invalid configuration for path "nextras_migrations.extra_schemas.%a%": Schema name must be a non-empty string, null given.',
+			],
+			[
+				['driver' => 'pgsql', 'extra_schemas' => ['']],
+				'Invalid configuration for path "nextras_migrations.extra_schemas.%a%": Schema name must be a non-empty string, "" given.',
+			],
+		];
+	}
+
+
+	public function testLaterConfigReplacesExtraSchemas(): void
+	{
+		$config = (new Processor())->processConfiguration(new Configuration(), [
+			['driver' => 'pgsql', 'extra_schemas' => ['accounting', 'audit']],
+			['extra_schemas' => ['billing']],
+		]);
+
+		Assert::same(['billing'], $config['extra_schemas']);
+	}
+
+
+	public function testExtraSchemasKeepDriverDefaults(): void
+	{
+		$container = new ContainerBuilder();
+		(new CustomDriverExtension())->load([['driver' => 'pgsql', 'extra_schemas' => ['accounting']]], $container);
+
+		$arguments = $container->getDefinition('nextras_migrations.driver')->getArguments();
+		unset($arguments['$dbal']);
+		Assert::same([
+			'$tableName' => 'custom_migrations',
+			'$schema' => 'custom',
+			'$extraSchemas' => ['accounting'],
+		], $arguments);
 	}
 
 
@@ -138,6 +189,23 @@ class SymfonyBundleTest extends TestCase
 		$this->symfonyKernel->boot();
 		return $this->symfonyKernel->getContainer()->get('doctrine')->getConnection();
 	}
+}
+
+
+class CustomPgSqlDriver extends PgSqlDriver
+{
+	public function __construct(IDbal $dbal, string $tableName = 'custom_migrations', string $schema = 'custom', array $extraSchemas = [])
+	{
+		parent::__construct($dbal, $tableName, $schema, $extraSchemas);
+	}
+}
+
+
+class CustomDriverExtension extends NextrasMigrationsExtension
+{
+	protected array $drivers = [
+		'pgsql' => CustomPgSqlDriver::class,
+	];
 }
 
 

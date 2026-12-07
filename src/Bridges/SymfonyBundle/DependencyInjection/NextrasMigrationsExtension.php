@@ -52,9 +52,16 @@ class NextrasMigrationsExtension extends Extension
 		$driverDefinition->setArgument('$dbal', $dbalDefinition);
 
 		if ($config['extra_schemas'] !== []) {
-			// Symfony < 5.4 does not allow skipping arguments with default values
-			$driverDefinition->setArgument('$tableName', 'migrations');
-			$driverDefinition->setArgument('$schema', 'public');
+			// Symfony < 5.4 does not allow skipping arguments, so pass the default values of the skipped ones
+			foreach ((new \ReflectionMethod($this->drivers[$driverAlias], '__construct'))->getParameters() as $parameter) {
+				if ($parameter->getName() === 'extraSchemas') {
+					break;
+
+				} elseif ($parameter->isDefaultValueAvailable()) {
+					$driverDefinition->setArgument('$' . $parameter->getName(), $parameter->getDefaultValue());
+				}
+			}
+
 			$driverDefinition->setArgument('$extraSchemas', $config['extra_schemas']);
 		}
 

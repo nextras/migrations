@@ -82,6 +82,13 @@ nextras_migrations:
 $driver = new Drivers\PgSqlDriver($dbal, extraSchemas: ['accounting', 'audit']);
 ```
 
+The Nette option works only with `driver: pgsql`. If you configure the driver yourself, for example to change its schema, pass the schemas to its constructor:
+
+```neon
+migrations:
+	driver: Nextras\Migrations\Drivers\PgSqlDriver(schema: app, extraSchemas: [accounting, audit])
+```
+
 Reset creates these schemas even if they did not exist before, so migrations must not create them with a plain `CREATE SCHEMA` (use `CREATE SCHEMA IF NOT EXISTS`).
 
 ## SQLite

@@ -63,13 +63,25 @@ class MigrationsExtensionTest extends TestCase
 	}
 
 
-	public function testExtraSchemasRequirePgSqlDriver(): void
+	/**
+	 * @dataProvider provideInvalidExtraSchemasData
+	 */
+	public function testInvalidExtraSchemas(string $config, string $message): void
 	{
 		Assert::exception(
-			fn() => $this->createContainer('extraSchemas.invalidDriver'),
+			fn() => $this->createContainer($config),
 			Nextras\Migrations\LogicException::class,
-			"Option 'extraSchemas' is supported only by the 'pgsql' driver.",
+			$message,
 		);
+	}
+
+
+	public function provideInvalidExtraSchemasData(): array
+	{
+		return [
+			['extraSchemas.invalidDriver', "Option 'extraSchemas' requires 'driver: pgsql'. If you configure the driver yourself, pass the schemas to its constructor."],
+			['extraSchemas.emptyName', "Option 'extraSchemas' must not contain an empty schema name."],
+		];
 	}
 
 
