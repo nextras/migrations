@@ -28,7 +28,16 @@ class PgSqlDriver extends BaseDriver implements IDriver
 	protected ?string $schemaQuoted = null;
 
 
-	public function __construct(IDbal $dbal, string $tableName = 'migrations', protected string $schema = 'public')
+	/**
+	 * @param string $schema schema of the migrations table, reset drops and recreates it
+	 * @param list<string> $extraSchemas other schemas used by migrations, reset drops and recreates them too
+	 */
+	public function __construct(
+		IDbal $dbal,
+		string $tableName = 'migrations',
+		protected string $schema = 'public',
+		protected array $extraSchemas = [],
+	)
 	{
 		parent::__construct($dbal, $tableName);
 	}
@@ -49,8 +58,16 @@ class PgSqlDriver extends BaseDriver implements IDriver
 
 	public function emptyDatabase(): void
 	{
-		$this->dbal->exec("DROP SCHEMA IF EXISTS {$this->schemaQuoted} CASCADE");
-		$this->dbal->exec("CREATE SCHEMA {$this->schemaQuoted}");
+		$schemasQuoted = array_map(
+			fn(string $schema): string => $this->dbal->escapeIdentifier($schema),
+			array_unique(array_merge([$this->schema], $this->extraSchemas)),
+		);
+
+		$this->dbal->exec('DROP SCHEMA IF EXISTS ' . implode(', ', $schemasQuoted) . ' CASCADE');
+
+		foreach ($schemasQuoted as $schemaQuoted) {
+			$this->dbal->exec("CREATE SCHEMA {$schemaQuoted}");
+		}
 	}
 
 
